@@ -76,11 +76,12 @@
 
 - `grammar`：支持 `sequence` / `state` / `timeline` / `layers`。
   - `timeline`：按真实时间戳从左到右排事件，事件卡交替落在轴线上下；`view.events[].time` 必须是来源里的真实时间，不允许估算。
-  - `layers`：纵向分层 + 带内卡片 + 跨层连线的结构图。适合“这个系统/仓库由几层、哪些模块、谁依赖谁”这类问题，不适合讲先后顺序或状态流转。
+  - `layers`：基线剖面结构图。所有模块沿一条基线排开，柱高 = 体量（`lineCount`，布局器按 √ 压缩并配刻度轴），柱下小字给文件数与占全仓的份额，依赖画成柱顶之间的弧线。适合“这个系统/仓库由几层、哪些模块、谁依赖谁、哪块最重”这类问题，不适合讲先后顺序或状态流转。刻意不用卡片：卡片是容器语言，会把体量差抹平。
     - `view.levelOrder`：从外到内的层顺序（可选）；不写时取 `semantic.levels` 的声明顺序。
     - `view.bands[]`：`{ levelRef, nodes: [elementId] }`。每个 band 对应一个 `semantic.levels` 条目；band 内所有 node 必须同时出现在 `view.elements`，且每个 node 只能属于一个 band（无游离 node、无重复归属）。
     - `view.edges[]`：`{ ref, from, to }`，`ref` 必须是 `semantic.relations` 的 id，`from` / `to` 是 node 的 element id。连线在图上是**跨层折线**，`status: "supported"` 走实线，其余走虚线。
     - 门禁口径：`layersLayoutRefs` 会校验 bands 非空、band.levelRef 存在、band.nodes 非空且都在 elements 内、无游离 node、每条 edge 的 ref 是 relation 且两端在 elements 内。布局器必须覆盖全部 elements。
+    - 未知的表达：`unknown` 表示“依赖没抽到”，不是“这个模块的体量不准”，所以布局器只在柱底留一个琥珀色小方框标记，**不把整根柱子打成虚线**。
 - `focus`：主 claim id。
 - `order`：sequence 的主路径顺序；`visual_query.main_path` 优先使用它。
 - `elements`：每个可见元素的逻辑 id、语义 `ref`、kind、status。布局器必须覆盖全部 elements。
