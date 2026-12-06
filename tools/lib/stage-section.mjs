@@ -207,8 +207,8 @@ export function readStageData(spec) {
       layer: item.layer || 'other',
       summary: item.summary ?? '',
       loc: (item.sourceRefs ?? []).map((r) => locById.get(r)).find(Boolean) ?? null,
-      out: rels.filter((r) => r.from === item.id).map((r) => ({ label: labelOf.get(r.to) ?? r.to, kind: r.label ?? '' })),
-      inn: rels.filter((r) => r.to === item.id).map((r) => ({ label: labelOf.get(r.from) ?? r.from, kind: r.label ?? '' })),
+      out: rels.filter((r) => r.from === item.id).map((r) => ({ id: r.to, label: labelOf.get(r.to) ?? r.to, kind: r.label ?? '' })),
+      inn: rels.filter((r) => r.to === item.id).map((r) => ({ id: r.from, label: labelOf.get(r.from) ?? r.from, kind: r.label ?? '' })),
     }))
     .sort((a, b) => b.lines - a.lines);
 
@@ -328,6 +328,16 @@ function html(data, { width = 1180 } = {}) {
     background:rgba(120,240,220,.09);border:1px solid rgba(120,240,220,.14);
     color:rgba(178,252,240,.88);font-size:10.5px;font-family:ui-monospace,Menlo,monospace}
   .sheet small{color:rgba(146,196,200,.42);font-size:10px}
+  .sheet .jump{display:inline-block;margin:3px 5px 0 0;padding:2px 9px;border-radius:5px;
+    border:1px solid rgba(120,240,220,.26);background:rgba(120,240,220,.07);cursor:pointer;
+    color:rgba(196,252,246,.94);font:inherit;font-size:11px;line-height:1.5;
+    transition:background .15s,border-color .15s}
+  .sheet .jump:hover{background:rgba(120,240,220,.20);border-color:rgba(120,240,220,.55)}
+  .sheet .back{display:inline-block;width:19px;height:19px;margin-right:7px;padding:0;
+    border-radius:5px;border:1px solid rgba(120,240,220,.26);background:rgba(120,240,220,.07);
+    color:rgba(196,252,246,.9);cursor:pointer;font:inherit;font-size:12px;line-height:17px;
+    text-align:center;vertical-align:2px}
+  .sheet .back:hover{background:rgba(120,240,220,.20)}
   .col.wide .sheet{left:auto;right:calc(4% + 6px);width:34%;bottom:8%}
   /* 窄屏的卡片是贴着底边的，内容多就会盖住刚点的那一格；压紧一行行，让它矮下去 */
   .col.narrow .sheet{bottom:12px;padding:10px 12px}
@@ -458,6 +468,7 @@ function computeBands() {
         bright: 0.42 + 0.34 * Math.min(1, (m.lines / inner) * 3.2),
         top: yBottom,
         lay: li,
+        id: m.id,
         label: m.label,
         lines: m.lines,
         files: m.files,
@@ -705,6 +716,23 @@ function draw(now) {
   ctx.fillRect(PX0, PY0 - 8, PW, PH + 16);
   ctx.restore();
 
+  // 跳转落点：一圈往外散的光，告诉眼睛刚才那一格在哪
+  if (pulseBox && pulseBox.rw != null) {
+    const dt = performance.now() - pulseAt;
+    if (dt < 900) {
+      const k = dt / 900;
+      const g = 6 + 24 * k;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = 'rgba(160,255,242,' + (0.62 * (1 - k) * (1 - k)).toFixed(3) + ')';
+      ctx.lineWidth = 2.2 - 1.2 * k;
+      ctx.beginPath();
+      rr(pulseBox.rx - g, pulseBox.ry - g, pulseBox.rw + g * 2, pulseBox.rh + g * 2, 5 + g * 0.35);
+      ctx.stroke();
+      ctx.restore();
+    } else { pulseBox = null; }
+  }
+
   requestAnimationFrame(draw);
 }
 
@@ -760,17 +788,54 @@ function showModule(b) {
     rows.push('源码 ' + esc(b.loc.uri) + ' 第 ' + b.loc.lineStart + '–' + b.loc.lineEnd + ' 行');
     if (b.loc.excerpt) rows.push('<code>' + esc(b.loc.excerpt) + '</code>');
   }
-  if (b.out && b.out.length) rows.push('依赖　' + esc(b.out.map(function (x) { return x.label; }).join('、')));
-  if (b.inn && b.inn.length) rows.push('被依赖　' + esc(b.inn.map(function (x) { return x.label; }).join('、')));
-  rows.push('<small>再点一次取消</small>');
+  // 连线的两端都做成能点的：看见关系，就能顺着关系走到对面去
+  if (b.out && b.out.length) rows.push('依赖　' + links(b.out));
+  if (b.inn && b.inn.length) rows.push('被依赖　' + links(b.inn));
+  rows.push('<small>' + (trail.length ? '点名字继续走，或按上面返回' : '再点一次取消') + '</small>');
   sheet.querySelector('span').innerHTML = rows.join('<br>');
+  const head = sheet.querySelector('b');
+  head.innerHTML = (trail.length ? '<button class="back">←</button>' : '') + esc(b.label + ' · ' + L.name + ' 层');
   sheet.classList.add('show');
   tip.classList.add('hide');
 }
 
+function links(list) {
+  return list.map(function (x) {
+    return '<button class="jump" data-id="' + esc(x.id) + '">' + esc(x.label) + '</button>';
+  }).join('');
+}
+
+// 顺着依赖走。走过的路记在 trail 里，能一步步退回去。
+const trail = [];
+let pulseBox = null, pulseAt = 0;
+
+function jumpTo(id) {
+  const t = bars.filter(function (x) { return x.id === id; })[0];
+  if (!t) return;
+  if (sel && sel !== t) trail.push(sel);
+  sel = t;
+  showModule(t);
+  pulseBox = t; pulseAt = performance.now();
+}
+
+function back() {
+  const p = trail.pop();
+  if (!p) return;
+  sel = p;
+  showModule(p);
+  pulseBox = p; pulseAt = performance.now();
+}
+
+sheet.addEventListener('click', function (e) {
+  const el = e.target;
+  if (el.closest('.jump')) { jumpTo(el.closest('.jump').getAttribute('data-id')); return; }
+  if (el.closest('.back')) { back(); return; }
+});
+
 function selectBar(b) {
   const same = sel && sel.lay === b.lay && sel.label === b.label;
   sel = same ? null : b;
+  if (!sel) trail.length = 0;
   if (sel) { showModule(sel); return; }
   sheet.classList.remove('show');
   tip.classList.remove('hide');
@@ -785,7 +850,7 @@ canvas.addEventListener('pointermove', function (e) {
 canvas.addEventListener('pointerdown', function (e) {
   const b = pickBar(e.offsetX, e.offsetY);
   if (b) { selectBar(b); return; }
-  sel = null;
+  sel = null; trail.length = 0;
   focus(pick(e.offsetY));
 });
 canvas.addEventListener('pointerleave', function () { if (!sel) focus(-1); });
