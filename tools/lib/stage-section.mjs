@@ -268,10 +268,10 @@ function html(data, { width = 1180 } = {}) {
   .aside{display:none}
 
   /* 宽屏：左图右文。剖面是横着长的东西，竖着堆文字只会把它压扁 */
-  .col.wide .hud{left:auto;right:calc(4% + 6px);top:50%;transform:translateY(-50%);width:30%}
+  .col.wide .hud{left:auto;right:calc(4% + 6px);top:50%;transform:translateY(-50%);width:34%}
   .col.wide .kicker{margin-top:0}
   .col.wide .big{margin-top:22px;font-size:104px}
-  .col.wide .lede{margin-top:16px;font-size:19px;line-height:1.45}
+  .col.wide .lede{margin-top:16px;font-size:17.5px;line-height:1.5}
   .col.wide .meta{margin-top:10px;font-size:12px}
   .col.wide .aside{display:block;font-size:13px}
 
@@ -291,7 +291,7 @@ function html(data, { width = 1180 } = {}) {
   .sheet.show{opacity:1;transform:none}
   .sheet b{display:block;font-size:15px;font-weight:600;color:rgba(235,255,251,.97)}
   .sheet span{display:block;margin-top:4px;font-size:11.5px;color:rgba(156,212,216,.72);line-height:1.55}
-  .col.wide .sheet{left:auto;right:calc(4% + 6px);width:30%;bottom:8%}
+  .col.wide .sheet{left:auto;right:calc(4% + 6px);width:34%;bottom:8%}
   .err{position:absolute;inset:0;display:none;place-items:center;text-align:center;color:#cfe}
   .err.on{display:grid}
 </style></head>
