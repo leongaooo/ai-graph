@@ -270,7 +270,9 @@ function html(data, { width = 1180 } = {}) {
   .col.wide .aside{display:block;font-size:13px}
 
   .lb{position:absolute;transform:translateY(-100%);font-size:10px;letter-spacing:.08em;
-    color:rgba(190,240,246,.46);white-space:nowrap;transition:color .18s,opacity .18s;
+    color:rgba(198,244,250,.66);white-space:nowrap;transition:color .18s,opacity .18s;
+    padding:2px 16px 3px 5px;margin-left:-5px;
+    background:linear-gradient(90deg,rgba(3,5,7,.82),rgba(3,5,7,.44) 52%,rgba(3,5,7,0));
     text-shadow:0 1px 6px rgba(0,0,0,.95),0 0 14px rgba(0,0,0,.7)}
   .lb.on{color:rgba(230,255,255,.99)}
   .lb i{font-style:normal;opacity:.62;margin-left:7px;font-size:9px}
@@ -335,6 +337,9 @@ const hud = document.querySelector('.hud');
 
 // ---------- 布局 ----------
 // 层带的位置每一帧都要用，但只在尺寸变化时重算——每帧重排 DOM 会把字体抖起来
+// program 与它的 uniform 位置很早就声明：layout() 会顺手重建 program，
+// 而 layout() 可能在任何时候被 resize 唤起，晚声明会撞上暂时性死区。
+let prog = null, U = {}, aPos = -1, fragKey = '';
 let VW = 1180, VH = 675, W = 1180, wide = true;
 let PX0 = 60, PY0 = 80, PW = 700, PH = 540;
 let bars = [], layerPos = [];   // layerPos: { yBottom, height, name, layer }
@@ -487,7 +492,6 @@ function fragSource() {
     .replace(/__NL__/g, String(lv.length));
 }
 
-let prog = null, U = {}, aPos = -1, fragKey = '';
 function buildProgram() {
   const src = fragSource();
   if (src === fragKey) return;
