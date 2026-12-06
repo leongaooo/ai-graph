@@ -245,6 +245,9 @@ function html(data, { width = 1180 } = {}) {
   .col{position:relative;width:100%;max-width:${width}px;height:100%}
   canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
   .hud,.bands,.tip,.sheet{position:absolute}
+  /* .bands 不给 inset 的话宽度是 0，里面用 right 定位的层名会跑到屏幕外；
+     同时它要 pointer-events:none，否则层名会挡掉 canvas 的悬停 */
+  .bands{inset:0;pointer-events:none}
 
   .hud{pointer-events:none}
   .kicker{font-size:9.5px;letter-spacing:.16em;color:rgba(126,232,255,.62)}
@@ -277,6 +280,13 @@ function html(data, { width = 1180 } = {}) {
     padding:2px 16px 3px 5px;margin-left:-5px;
     background:linear-gradient(90deg,rgba(3,5,7,.82),rgba(3,5,7,.44) 52%,rgba(3,5,7,0));
     text-shadow:0 1px 6px rgba(0,0,0,.95),0 0 14px rgba(0,0,0,.7)}
+  .lb.side{transform:translateY(-50%);margin-left:0;padding:0;background:none;
+    text-shadow:none;font-size:11px;letter-spacing:.06em;color:rgba(176,232,228,.72)}
+  .lb.side.on{color:rgba(236,255,252,.99)}
+  .lb.corner{transform:none;margin-left:0;margin-right:0;padding:0;background:none;
+    text-shadow:none;font-size:9.5px;letter-spacing:.06em;text-align:right;
+    color:rgba(150,214,210,.60)}
+  .lb.corner.on{color:rgba(232,255,250,.96)}
   .lb.on{color:rgba(230,255,255,.99)}
   .lb i{font-style:normal;opacity:.62;margin-left:7px;font-size:9px}
 
@@ -355,13 +365,14 @@ function layout() {
   col.classList.toggle('wide', wide);
 
   if (wide) {
-    // 左图右文：图占左侧 62%，从 10% 高一直铺到 92%
-    PX0 = W * 0.04; PW = W * 0.66;
-    PY0 = VH * 0.38; PH = VH * 0.56;
+    // 左边一列放层名，图从 13% 起、到 63% 止，右侧 34% 是文字栏。
+    // 图改成实体方块之后不能再让光雾"糊过去"，必须硬留出边界。
+    PX0 = W * 0.125; PW = W * 0.47;
+    PY0 = VH * 0.26; PH = VH * 0.66;
   } else {
     // 手机上文字吃掉上半，剖面留在下半——顶部那块是结论，不能省
     PX0 = W * 0.045; PW = W * 0.91;
-    PY0 = VH * 0.38; PH = VH * 0.56;
+    PY0 = VH * 0.40; PH = VH * 0.54;
   }
 
   computeBands();
@@ -369,11 +380,7 @@ function layout() {
   setType();
 
   tip.style.bottom = Math.round(VH * 0.022) + 'px';
-  const s = Math.min(440, r.width) / r.width;
-  const cv = document.getElementById('gl');
-  cv.width = Math.max(1, Math.round(r.width * s * 0.62));
-  cv.height = Math.max(1, Math.round(r.height * s * 0.62));
-  if (typeof buildProgram === 'function') buildProgram();
+  resizeCanvas();
 }
 addEventListener('resize', () => { layout(); });
 
@@ -447,96 +454,181 @@ function placeLabels() {
     el.className = 'lb';
     el.innerHTML = esc(l.name.toUpperCase()) +
       '<i>' + Math.round(l.lines / (D.layers.reduce((s, x) => s + x.lines, 0) || 1) * 100) + '%</i>';
-    el.style.left = (PX0 + 2) + 'px';
-    el.style.top = (p.yBottom - 2) + 'px';
+    if (wide) {
+      el.classList.add('side');
+      el.style.left = '12px';
+      el.style.top = (p.yBottom - p.height * 0.5) + 'px';
+    } else {
+      // 窄屏没有左边距可用，层名压到层条里会和模块名撞在同一个左上角，
+      // 所以贴右上角放：右下角那一片永远是空的。
+      el.classList.add('corner');
+      el.style.right = (VW - (PX0 + PW * 0.96) + 10) + 'px';
+      el.style.top = (p.yBottom - p.height + 2) + 'px';
+    }
     bandsEl.appendChild(el);
     labels.push(el);
   });
 }
 
-// ---------- WebGL ----------
+// ---------- 绘制：切片 ----------
+// 以前这里是体积光（raymarch 一层雾）。好看，但读者读不出"这是几层、每层里谁占得多"——
+// 一团发亮的雾，人只能猜。剖面首先要能读，光只是让它不呆板。
+// 现在改成：层是带边框的实体条，层内按模块切成格，格宽就是占比，一块是一块。
 const canvas = document.getElementById('gl');
-const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
-if (!gl) { document.getElementById('err').classList.add('on'); throw new Error('no webgl2'); }
+const ctx = canvas.getContext('2d');
+if (!ctx) { document.getElementById('err').classList.add('on'); throw new Error('no 2d'); }
+let dpr = 1;
 
-const vs = compile(gl.VERTEX_SHADER, VERT);
-
-// 数据直接编进 shader 源码。
-// 为什么不用 uniform 数组 / 浮点纹理：两者在部分渲染器（尤其软件光栅化）上都会被
-// 静默裁掉，只剩第一个元素有值——表现就是"只有最底那层发光"。这里布局只在 resize
-// 时变，重编一次 program 的代价远小于一条查不出来的玄学 bug。
-function fragSource() {
-  const n = Math.min(32, bars.length);
-  const nl = Math.min(8, layerPos.length);
-  const f = v => (Math.round(v * 10) / 10).toFixed(1);
-  const bv = [];
-  for (let i = 0; i < n; i++) {
-    const b = bars[i];
-    bv.push('vec4(' + f(b.x) + ',' + f(b.w) + ',' + f(b.top - b.h) + ',' + f(b.top) + ')');
-  }
-  if (!bv.length) bv.push('vec4(0.0)');
-  const lv = [];
-  for (let i = 0; i < nl; i++) {
-    const p = layerPos[i];
-    lv.push('vec4(' + f(PX0) + ',' + f(PW * 0.96) + ',' + f(p.yBottom) + ',' + f(p.height) + ')');
-  }
-  if (!lv.length) lv.push('vec4(0.0)');
-  const decl =
-    'const int NB = ' + bv.length + '; ' +
-    'const float A_GAIN = ' + (wide ? '0.050' : '0.032') + '; ' +
-    'const float R_CAP = ' + (wide ? '110.0' : '76.0') + '; ' +
-    'const float BODY_K = ' + (wide ? '0.020' : '0.017') + '; ' +
-    'const int NL = ' + lv.length + '; ' +
-    'const vec4 BARS[' + bv.length + '] = vec4[' + bv.length + '](' + bv.join(',') + '); ' +
-    'const vec4 LAYERS[' + lv.length + '] = vec4[' + lv.length + '](' + lv.join(',') + ');';
-  return FRAG
-    .replace('__DATA__', decl)
-    .replace(/__NB__/g, String(bv.length))
-    .replace(/__NL__/g, String(lv.length));
+function resizeCanvas() {
+  const r = col.getBoundingClientRect();
+  dpr = Math.min(2, window.devicePixelRatio || 1);
+  canvas.width = Math.max(1, Math.round(r.width * dpr));
+  canvas.height = Math.max(1, Math.round(r.height * dpr));
 }
 
-function buildProgram() {
-  const src = fragSource();
-  if (src === fragKey) return;
-  fragKey = src;
-  const fs = compile(gl.FRAGMENT_SHADER, src);
-  const np = gl.createProgram();
-  gl.attachShader(np, vs); gl.attachShader(np, fs); gl.linkProgram(np);
-  if (!gl.getProgramParameter(np, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(np));
-  if (prog) gl.deleteProgram(prog);
-  prog = np;
-  gl.useProgram(prog);
-  aPos = gl.getAttribLocation(prog, 'aPos');
-  gl.enableVertexAttribArray(aPos);
-  gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
-  U = {};
-  for (const n of ['uRes', 'uSize', 'uTime', 'uEnter', 'uActive']) U[n] = gl.getUniformLocation(prog, n);
+function rr(x, y, w, h, rad) {
+  const k = Math.min(rad, w * 0.5, h * 0.5);
+  ctx.beginPath();
+  ctx.moveTo(x + k, y);
+  ctx.lineTo(x + w - k, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + k);
+  ctx.lineTo(x + w, y + h - k);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - k, y + h);
+  ctx.lineTo(x + k, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - k);
+  ctx.lineTo(x, y + k);
+  ctx.quadraticCurveTo(x, y, x + k, y);
+  ctx.closePath();
 }
-
-const buf = gl.createBuffer();
-gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
 
 let active = -1, t0 = performance.now();
 
-function frame(now) {
+function draw(now) {
   const t = (now - t0) / 1000;
-  const e = Math.min(1, (now - t0) / 1300);
+  const e = Math.min(1, Math.max(0, (now - t0) / 1400));
   const enter = e * e * (3 - 2 * e);
 
-  gl.viewport(0, 0, canvas.width, canvas.height);
-  gl.uniform2f(U.uRes, canvas.width, canvas.height);
-  gl.uniform2f(U.uSize, VW, VH);
-  gl.uniform1f(U.uTime, t);
-  gl.uniform1f(U.uEnter, enter);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#030507';
+  ctx.fillRect(0, 0, VW, VH);
 
-  gl.uniform1i(U.uActive, active);
+  const total = D.layers.reduce(function (s, x) { return s + x.lines; }, 0) || 1;
+  const X0 = PX0, WW = PW * 0.96;
 
-  gl.drawArrays(gl.TRIANGLES, 0, 3);
-  requestAnimationFrame(frame);
+  D.layers.forEach(function (L, i) {
+    const p = layerPos[i];
+    if (!p) return;
+    // 每层错开 90ms 起，从上往下依次长出来
+    const lt = Math.max(0, Math.min(1, (enter * 1.4 - i * 0.09) / 0.55));
+    if (lt <= 0) return;
+    const eased = lt * lt * (3 - 2 * lt);
+
+    const on = active === i;
+    const dim = (active >= 0 && !on) ? 0.20 : 1.0;
+    const yb = p.yBottom;
+    const hh = Math.max(2, p.height * eased);
+    const cy = yb - hh;
+
+    ctx.save();
+    ctx.globalAlpha = dim;
+
+    // 层容器：暗底 + 一圈细边，让它是一个"实体"。
+    // 只在外圈挂一层光晕，内部不铺雾——一铺雾就又回到"看不清"。
+    ctx.shadowColor = on ? 'rgba(96,255,232,0.55)' : 'rgba(56,196,182,0.30)';
+    ctx.shadowBlur = on ? 18 : 11;
+    rr(X0, cy, WW, hh, 5);
+    ctx.fillStyle = on ? 'rgba(11,40,37,0.94)' : 'rgba(6,22,21,0.94)';
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = on ? 'rgba(168,255,242,0.62)' : 'rgba(96,206,196,0.26)';
+    rr(X0 + 0.5, cy + 0.5, WW - 1, hh - 1, 5);
+    ctx.stroke();
+
+    // 层内的模块格
+    const pad = 4;
+    const innerW = WW - pad * 2;
+    const bh = hh - pad * 2;
+    if (bh > 3 && lt >= 1) {
+      let ax = X0 + pad;
+      for (let k = 0; k < bars.length; k++) {
+        const b = bars[k];
+        if (b.lay !== i) continue;
+        const bw = Math.max(3, b.share * innerW - 2.5);
+        if (ax + bw > X0 + WW - pad) break;
+
+        // 格内从下往上渐亮：像光从底部打上来，但不是一团雾
+        const g = ctx.createLinearGradient(0, cy + pad + bh, 0, cy + pad);
+        const st = 0.28 + 0.46 * Math.min(1, b.share * 2.4);
+        g.addColorStop(0, 'rgba(28,124,108,' + (0.62 * st).toFixed(3) + ')');
+        g.addColorStop(0.5, 'rgba(20,92,84,' + (0.46 * st).toFixed(3) + ')');
+        g.addColorStop(1, 'rgba(9,44,42,' + (0.30 * st).toFixed(3) + ')');
+        rr(ax, cy + pad, bw, bh, 2.5);
+        ctx.fillStyle = g;
+        ctx.fill();
+
+        if (bw >= 8) {
+          ctx.lineWidth = 1;
+          ctx.strokeStyle = on
+            ? 'rgba(196,255,246,' + (0.34 + 0.20 * st).toFixed(3) + ')'
+            : 'rgba(122,232,216,' + (0.16 + 0.16 * st).toFixed(3) + ')';
+          rr(ax + 0.5, cy + pad + 0.5, bw - 1, bh - 1, 2.5);
+          ctx.stroke();
+
+          // 顶面一道亮线：这是"这一格有多满"的读数口
+          ctx.fillStyle = 'rgba(214,255,250,' + (0.14 + 0.40 * st).toFixed(3) + ')';
+          ctx.fillRect(ax + 2, cy + pad + 0.6, Math.max(1, bw - 4), 1.1);
+        }
+
+        // 够宽才写名字，挤不进去就不写——宁可少字，不要叠字
+        const nm = b.label.length > 12 ? b.label.slice(0, 11) + '…' : b.label;
+        if (bw > 42 && bh > 16) {
+          const big = bw > 150 && bh > 76;
+          ctx.textBaseline = 'top';
+          if (big) {
+            // 大格里不摆一行小字：那会让大块看起来是空的。给一个能直接读的版式
+            ctx.fillStyle = 'rgba(232,255,252,' + (on ? 0.96 : 0.80).toFixed(2) + ')';
+            ctx.font = '600 19px "PingFang SC",system-ui,sans-serif';
+            ctx.fillText(nm, ax + 10, cy + pad + 10);
+            ctx.fillStyle = 'rgba(160,224,220,' + (on ? 0.72 : 0.50).toFixed(2) + ')';
+            ctx.font = '400 11px ui-monospace,Menlo,monospace';
+            ctx.fillText(b.files + ' 文件 · ' + Math.round(b.share * 100) + '% 行', ax + 10, cy + pad + 35);
+          } else {
+            ctx.fillStyle = 'rgba(226,255,251,' + (on ? 0.92 : 0.62).toFixed(2) + ')';
+            ctx.font = '500 11px "PingFang SC",system-ui,sans-serif';
+            ctx.fillText(nm, ax + 5, cy + pad + 6);
+            if (bh > 32) {
+              ctx.fillStyle = 'rgba(150,214,210,' + (on ? 0.60 : 0.34).toFixed(2) + ')';
+              ctx.font = '400 9.5px ui-monospace,Menlo,monospace';
+              ctx.fillText(b.files + ' 文件', ax + 5, cy + pad + 21);
+            }
+          }
+        }
+        ax += bw + 2.5;
+      }
+    }
+    ctx.restore();
+  });
+
+  // 一道极淡的扫描光，从左往右走一遍再回来
+  const cyc = (t * 0.11) % 2;
+  const prog = cyc < 1 ? cyc : 2 - cyc;
+  const sx = PX0 - PW * 0.2 + prog * (PW * 1.4);
+  const sg = ctx.createLinearGradient(sx - PW * 0.16, 0, sx + PW * 0.16, 0);
+  sg.addColorStop(0, 'rgba(120,255,232,0)');
+  sg.addColorStop(0.5, 'rgba(150,255,238,0.10)');
+  sg.addColorStop(1, 'rgba(120,255,232,0)');
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.fillStyle = sg;
+  ctx.fillRect(PX0, PY0 - 8, PW, PH + 16);
+  ctx.restore();
+
+  requestAnimationFrame(draw);
 }
-layout(); buildProgram();
-requestAnimationFrame(frame);
+
+layout();
+requestAnimationFrame(draw);
 
 // ---------- 交互：指哪一层，其余退场 ----------
 function pick(y) {
@@ -549,10 +641,10 @@ function pick(y) {
 function focus(i) {
   if (i === active) return;
   active = i;
-  labels.forEach((el, k) => el.classList.toggle('on', k === i));
+  labels.forEach(function (el, k) { el.classList.toggle('on', k === i); });
   if (i >= 0) {
     const l = D.layers[i];
-    const total = D.layers.reduce((s, x) => s + x.lines, 0) || 1;
+    const total = D.layers.reduce(function (s, x) { return s + x.lines; }, 0) || 1;
     sheet.querySelector('b').textContent = l.name + ' 层 · ' + l.modules.length + ' 个模块';
     sheet.querySelector('span').textContent =
       l.files + ' 文件 · ' + l.lines.toLocaleString() + ' 行 · 占全仓 ' +
@@ -564,21 +656,14 @@ function focus(i) {
     tip.classList.remove('hide');
   }
 }
-canvas.addEventListener('pointermove', (e) => focus(pick(e.offsetY)));
-canvas.addEventListener('pointerdown', (e) => focus(pick(e.offsetY)));
-canvas.addEventListener('pointerleave', () => focus(-1));
+canvas.addEventListener('pointermove', function (e) { focus(pick(e.offsetY)); });
+canvas.addEventListener('pointerdown', function (e) { focus(pick(e.offsetY)); });
+canvas.addEventListener('pointerleave', function () { focus(-1); });
 
-window.__dbg = () => ({ PX0, PW, PY0, PH, VW, VH, layerPos, n: bars.length, bars: bars.slice(0, 12) });
-window.__stageEnter = (v) => { t0 = performance.now() - v * 1300; };
-window.__stageReplay = () => { t0 = performance.now(); focus(-1); };
+window.__dbg = function () { return { PX0: PX0, PW: PW, PY0: PY0, PH: PH, VW: VW, VH: VH, layerPos: layerPos, n: bars.length, bars: bars.slice(0, 12) }; };
+window.__stageEnter = function (v) { t0 = performance.now() - v * 1400; };
+window.__stageReplay = function () { t0 = performance.now(); focus(-1); };
 
-function compile(type, src) {
-  const s = gl.createShader(type);
-  gl.shaderSource(s, src);
-  gl.compileShader(s);
-  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) { window.__err = gl.getShaderInfoLog(s); throw new Error(window.__err); }
-  return s;
-}
 </script>
 </body></html>`;
 }
