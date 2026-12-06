@@ -349,10 +349,10 @@ function seg(i,time){
   // 顶沿亮线
   const tg=g.createLinearGradient(cx-ww*0.5,top,cx+ww*0.5,top);
   tg.addColorStop(0,'rgba(225,255,248,0)');
-  tg.addColorStop(0.5,'rgba(232,255,251,'+((main?0.9:0.40)*dim*br*grow)+')');
+  tg.addColorStop(0.5,'rgba(232,255,251,'+((main?0.46:0.24)*dim*br*grow)+')');
   tg.addColorStop(1,'rgba(225,255,248,0)');
   g.globalAlpha=1;g.fillStyle=tg;
-  g.fillRect(cx-ww*0.5,top-(main?1:0.7),ww,main?1.9:1.3);
+  g.fillRect(cx-ww*0.5,top-(main?1:0.7),ww,main?1.4:1.0);
   g.restore();
 }
 function frame(now){
@@ -431,17 +431,17 @@ function frame(now){
   g.save();
   g.translate(M,208);
   g.scale(pulse,pulse);
-  g.shadowColor='rgba(120,255,232,0.45)';g.shadowBlur=34;
+  g.shadowColor='rgba(150,255,238,0.62)';g.shadowBlur=40;
   g.font='300 132px "Songti SC","Source Han Serif SC",serif';
-  g.fillStyle='rgba(242,255,252,0.97)';
+  g.fillStyle='#f4fffd';
   g.fillText(share+'%',0,0);
   g.restore();
   g.font='400 15px "PingFang SC",system-ui,sans-serif';
-  g.fillStyle='rgba(205,240,234,0.82)';
+  g.fillStyle='rgba(228,252,247,0.93)';
   // 副标题就是 headline 去掉开头那个百分比（百分比已经用巨号单独喊话了）
   g.fillText(D.headline.replace(/^\d+%\s*/,''),M,242);
   g.font='400 11px "PingFang SC",system-ui,sans-serif';
-  g.fillStyle='rgba(150,200,194,0.42)';
+  g.fillStyle='rgba(160,216,209,0.58)';
   g.fillText(D.sub.split(' · ').filter(x=>!x.includes('光的高度')).join(' · '),M,262);
 
   // 段内标注：只标够宽的
