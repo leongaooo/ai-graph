@@ -1,0 +1,78 @@
+{
+  "meta": { "version": "0.1", "title": "Cesium-Kit cover", "lang": "zh-CN" },
+  "canvas": {
+    "width": 960,
+    "height": 600,
+    "viewBox": "0 0 960 600",
+    "bg": "{{slot:background}}"
+  },
+  "theme": {
+    "palette": {
+      "bg": "{{slot:background}}",
+      "fg": "{{slot:highlight}}",
+      "primary": "{{slot:primary}}",
+      "accent": "{{slot:accent}}",
+      "muted": "{{slot:muted}}"
+    },
+    "typography": {
+      "fontFamily": "system-ui, sans-serif",
+      "baseSize": 16
+    }
+  },
+  "nodes": [
+    {
+      "id": "backdrop",
+      "type": "group",
+      "attrs": { "data-role": "decor", "data-decor-type": "texture", "data-layer": "bg_base" },
+      "children": [
+        { "id": "canvas", "type": "rect", "attrs": { "x": 0, "y": 0, "width": 960, "height": 600, "fill": "{{slot:background}}" } },
+        { "id": "field", "type": "path", "attrs": { "d": "M0 120C240 170 360 60 560 96s300 90 400 30v474H0Z", "fill": "{{slot:surface}}", "opacity": ".55" } }
+      ]
+    },
+    {
+      "id": "decor-marks",
+      "type": "group",
+      "attrs": { "data-role": "decor", "data-layer": "bg" },
+      "children": [
+        { "id": "cross-tl", "type": "path", "attrs": { "d": "M70 70h20m-10-10v20", "fill": "none", "stroke": "{{slot:primary}}", "stroke-width": 1.6, "stroke-linecap": "round", "opacity": ".7" } },
+        { "id": "dot-tr", "type": "circle", "attrs": { "cx": 880, "cy": 76, "r": 5, "fill": "{{slot:accent}}" } },
+        { "id": "dot-bl", "type": "circle", "attrs": { "cx": 76, "cy": 520, "r": 4, "fill": "{{slot:muted}}" } },
+        { "id": "cross-br", "type": "path", "attrs": { "d": "M870 520h18m-9-9v18", "fill": "none", "stroke": "{{slot:muted}}", "stroke-width": 1.4, "stroke-linecap": "round" } }
+      ]
+    },
+    {
+      "id": "map-panel",
+      "type": "group",
+      "attrs": { "data-role": "prop", "data-prop-kind": "container", "data-layer": "bg" },
+      "children": [
+        { "id": "panel", "type": "rect", "attrs": { "x": 150, "y": 120, "width": 660, "height": 360, "rx": 28, "fill": "{{slot:surface}}", "stroke": "{{slot:muted}}", "stroke-width": 1.5 } },
+        { "id": "contour-one", "type": "path", "attrs": { "d": "M190 200C300 170 420 190 520 170s180 10 250-10", "fill": "none", "stroke": "{{slot:muted}}", "stroke-width": 1.4, "stroke-linecap": "round", "opacity": ".8" } },
+        { "id": "contour-two", "type": "path", "attrs": { "d": "M190 430C320 400 430 430 560 405s160 10 210-10", "fill": "none", "stroke": "{{slot:muted}}", "stroke-width": 1.2, "stroke-linecap": "round", "opacity": ".6" } }
+      ]
+    },
+    {
+      "id": "map-features",
+      "type": "group",
+      "attrs": { "data-role": "prop", "data-layer": "fg" },
+      "children": [
+        { "id": "block-b-top", "type": "path", "attrs": { "d": "M258 262L330 262 356 244 284 244Z", "fill": "{{slot:surface}}", "stroke": "{{slot:primary}}", "stroke-width": 1.5, "stroke-linejoin": "round" } },
+        { "id": "block-b-left", "type": "path", "attrs": { "d": "M258 262L284 244 284 280 258 298Z", "fill": "{{slot:muted}}" } },
+        { "id": "block-b-right", "type": "path", "attrs": { "d": "M330 262L356 244 356 280 330 298Z", "fill": "{{slot:primaryDark}}" } },
+        { "id": "cube-top", "type": "path", "attrs": { "d": "M470 258L512 282 470 306 428 282Z", "fill": "{{slot:surface}}", "stroke": "{{slot:primary}}", "stroke-width": 1.6, "stroke-linejoin": "round" } },
+        { "id": "cube-left", "type": "path", "attrs": { "d": "M428 282L470 306 470 352 428 328Z", "fill": "{{slot:primary}}" } },
+        { "id": "cube-right", "type": "path", "attrs": { "d": "M512 282L470 306 470 352 512 328Z", "fill": "{{slot:primaryDark}}" } },
+        { "id": "route", "type": "path", "attrs": { "d": "M230 390C340 340 420 370 520 310s130-50 190-10", "fill": "none", "stroke": "{{slot:primary}}", "stroke-width": 2.5, "stroke-linecap": "round", "stroke-dasharray": "8 8" } },
+        { "id": "pin-one", "type": "path", "attrs": { "d": "M600 296C586 270 582 260 582 248a18 18 0 1 1 36 0C618 260 614 270 600 296Z", "fill": "{{slot:primary}}" } },
+        { "id": "pin-one-hole", "type": "circle", "attrs": { "cx": 600, "cy": 248, "r": 7, "fill": "{{slot:background}}" } },
+        { "id": "pin-two", "type": "path", "attrs": { "d": "M700 386C690 367 687 359 687 350a13 13 0 1 1 26 0C713 359 710 367 700 386Z", "fill": "{{slot:accent}}" } },
+        { "id": "pin-two-hole", "type": "circle", "attrs": { "cx": 700, "cy": 350, "r": 5, "fill": "{{slot:background}}" } }
+      ]
+    }
+  ],
+  "animations": [],
+  "a11y": {
+    "title": "{{slot:title}}",
+    "desc": "{{slot:description}}",
+    "reducedMotion": { "strategy": "none" }
+  }
+}

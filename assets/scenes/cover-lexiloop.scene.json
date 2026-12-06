@@ -1,0 +1,86 @@
+{
+  "meta": { "version": "0.1", "title": "LexiLoop cover", "lang": "zh-CN" },
+  "canvas": {
+    "width": 960,
+    "height": 600,
+    "viewBox": "0 0 960 600",
+    "bg": "{{slot:background}}"
+  },
+  "theme": {
+    "palette": {
+      "bg": "{{slot:background}}",
+      "fg": "{{slot:highlight}}",
+      "primary": "{{slot:primary}}",
+      "accent": "{{slot:accent}}",
+      "muted": "{{slot:muted}}"
+    },
+    "typography": {
+      "fontFamily": "system-ui, sans-serif",
+      "baseSize": 16
+    }
+  },
+  "nodes": [
+    {
+      "id": "backdrop",
+      "type": "group",
+      "attrs": { "data-role": "decor", "data-decor-type": "texture", "data-layer": "bg_base" },
+      "children": [
+        { "id": "canvas", "type": "rect", "attrs": { "x": 0, "y": 0, "width": 960, "height": 600, "fill": "{{slot:background}}" } },
+        { "id": "field", "type": "path", "attrs": { "d": "M0 110C220 160 380 70 580 100s300 80 380 30v470H0Z", "fill": "{{slot:surface}}", "opacity": ".55" } }
+      ]
+    },
+    {
+      "id": "decor-marks",
+      "type": "group",
+      "attrs": { "data-role": "decor", "data-layer": "bg" },
+      "children": [
+        { "id": "dot-tl", "type": "circle", "attrs": { "cx": 84, "cy": 84, "r": 5, "fill": "{{slot:accent}}" } },
+        { "id": "cross-tr", "type": "path", "attrs": { "d": "M866 76h18m-9-9v18", "fill": "none", "stroke": "{{slot:primary}}", "stroke-width": 1.6, "stroke-linecap": "round", "opacity": ".7" } },
+        { "id": "cross-bl", "type": "path", "attrs": { "d": "M74 516h18m-9-9v18", "fill": "none", "stroke": "{{slot:muted}}", "stroke-width": 1.4, "stroke-linecap": "round" } },
+        { "id": "dot-br", "type": "circle", "attrs": { "cx": 880, "cy": 516, "r": 4, "fill": "{{slot:muted}}" } }
+      ]
+    },
+    {
+      "id": "window",
+      "type": "group",
+      "attrs": { "data-role": "prop", "data-prop-kind": "container", "data-layer": "bg" },
+      "children": [
+        { "id": "frame", "type": "rect", "attrs": { "x": 250, "y": 110, "width": 460, "height": 380, "rx": 24, "fill": "{{slot:surface}}", "stroke": "{{slot:muted}}", "stroke-width": 1.5 } },
+        { "id": "dot-one", "type": "circle", "attrs": { "cx": 292, "cy": 146, "r": 6, "fill": "{{slot:muted}}" } },
+        { "id": "dot-two", "type": "circle", "attrs": { "cx": 316, "cy": 146, "r": 6, "fill": "{{slot:primary}}" } },
+        { "id": "dot-three", "type": "circle", "attrs": { "cx": 340, "cy": 146, "r": 6, "fill": "{{slot:accent}}" } },
+        { "id": "divider", "type": "line", "attrs": { "x1": 270, "y1": 174, "x2": 690, "y2": 174, "stroke": "{{slot:muted}}", "stroke-width": 1.2 } }
+      ]
+    },
+    {
+      "id": "cards",
+      "type": "group",
+      "attrs": { "data-role": "prop", "data-layer": "fg" },
+      "children": [
+        { "id": "card-one", "type": "rect", "attrs": { "x": 290, "y": 200, "width": 380, "height": 70, "rx": 14, "fill": "{{slot:background}}", "stroke": "{{slot:muted}}", "stroke-width": 1.3 } },
+        { "id": "card-one-line", "type": "rect", "attrs": { "x": 316, "y": 228, "width": 130, "height": 12, "rx": 6, "fill": "{{slot:muted}}" } },
+        { "id": "card-two", "type": "rect", "attrs": { "x": 290, "y": 285, "width": 380, "height": 70, "rx": 14, "fill": "{{slot:primary}}" } },
+        { "id": "card-two-line", "type": "rect", "attrs": { "x": 316, "y": 313, "width": 160, "height": 12, "rx": 6, "fill": "{{slot:highlight}}" } },
+        { "id": "card-three", "type": "rect", "attrs": { "x": 290, "y": 370, "width": 380, "height": 70, "rx": 14, "fill": "{{slot:background}}", "stroke": "{{slot:muted}}", "stroke-width": 1.3 } },
+        { "id": "card-three-line", "type": "rect", "attrs": { "x": 316, "y": 398, "width": 100, "height": 12, "rx": 6, "fill": "{{slot:muted}}" } }
+      ]
+    },
+    {
+      "id": "loop-arrows",
+      "type": "group",
+      "attrs": { "data-role": "prop", "data-layer": "fg" },
+      "children": [
+        { "id": "arc-left", "type": "path", "attrs": { "d": "M205 210C150 280 150 330 205 395", "fill": "none", "stroke": "{{slot:accent}}", "stroke-width": 2.5, "stroke-linecap": "round" } },
+        { "id": "arc-left-head", "type": "path", "attrs": { "d": "M205 395l-12-11m12 11 12-11", "fill": "none", "stroke": "{{slot:accent}}", "stroke-width": 2.5, "stroke-linecap": "round", "stroke-linejoin": "round" } },
+        { "id": "arc-right", "type": "path", "attrs": { "d": "M755 395C810 330 810 280 755 210", "fill": "none", "stroke": "{{slot:accent}}", "stroke-width": 2.5, "stroke-linecap": "round" } },
+        { "id": "arc-right-head", "type": "path", "attrs": { "d": "M755 210l-12 11m12-11 12 11", "fill": "none", "stroke": "{{slot:accent}}", "stroke-width": 2.5, "stroke-linecap": "round", "stroke-linejoin": "round" } }
+      ]
+    }
+  ],
+  "animations": [],
+  "a11y": {
+    "title": "{{slot:title}}",
+    "desc": "{{slot:description}}",
+    "reducedMotion": { "strategy": "none" }
+  }
+}

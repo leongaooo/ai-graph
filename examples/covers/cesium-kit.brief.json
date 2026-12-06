@@ -1,0 +1,27 @@
+{
+  "meta": { "version": "0.1", "lang": "zh-CN", "title": "Cesium-Kit 封面" },
+  "intent": { "primaryGoal": "highlight", "tone": "calm", "audience": "前端开发者" },
+  "layout": {
+    "template": "project-cover",
+    "slots": {
+      "title": "Cesium-Kit",
+      "description": "三维地图面板上的绘制区块、路线与标注图钉。",
+      "background": "#F7F6F1",
+      "surface": "#FFFFFF",
+      "muted": "#D9D5C8",
+      "primary": "#0F6B5E",
+      "primaryDark": "#0A4F45",
+      "highlight": "#141A1F",
+      "accent": "#B4761F"
+    }
+  },
+  "story": { "beats": [{ "text": "把三维地图里反复写的绘制、标注和交互收成一套工具。" }] },
+  "style": { "brightness": "light", "contrast": "medium", "illustrationStyle": "flat" },
+  "motion": { "plan": "静态插画", "reducedMotionStrategy": "none" },
+  "constraints": {
+    "size": { "width": 960, "height": 600 },
+    "maxNodes": 120,
+    "allowImages": false,
+    "allowHumans": false
+  }
+}

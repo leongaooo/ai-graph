@@ -163,7 +163,7 @@ function renderDesktop(art, outDir, semanticReport) {
 
   // ── 读法：一行图注，不用图例框——图例框是仪表盘语言，会跟正文抢位置
   draw.layer('type');
-  typeBlock(draw, '柱高 = 代码行数（√ 压缩）· 弧线 = import 依赖 · 柱下小字 = 文件数', {
+  typeBlock(draw, '柱高 = 代码行数（√ 压缩）· 弧线 = import 依赖 · 柱下小字 = 文件数 / 占全仓', {
     x: MARGIN.left, y: num(MARGIN.top + 96), width: 620, size: 8.5, kind: 'sans', fill: palette.mist, maxChars: 60
   });
 
@@ -311,8 +311,12 @@ function renderDesktop(art, outDir, semanticReport) {
     typeBlock(draw, claim.text, { x: MARGIN.left, y: num(height - 30), width: num(width - MARGIN.left - MARGIN.right - 210), size: 10.5, kind: 'sans', fill: palette.ink, maxChars: 140 });
   }
   const edgeCount = (art.view.edges ?? []).length;
-  const footNote = unknownCount > 0 ? `${edgeCount} 条依赖 · 其中 ${unknownCount} 条未确认` : `${edgeCount} 条依赖 · 均有 import 证据`;
-  typeBlock(draw, `${nodes.length} 模块 · ${totalFiles} 文件 · ${fmt(totalLines)} 行`, { x: num(width - MARGIN.right - 244), y: num(height - 40), width: 244, size: 8, kind: 'sans', fill: palette.mist, maxChars: 26 });
+  // 之前写「2 条依赖 · 其中 4 条未确认」是错的：unknown 标的是"这个模块的依赖没抽到"，
+  // 不是"某条依赖本身待确认"。两者混在一句里会让人以为有 6 条边。
+  const footNote = unknownCount > 0
+    ? `${edgeCount} 条依赖边 · ${unknownCount} 个模块的依赖未确认`
+    : `${edgeCount} 条依赖边 · 均有 import 证据`;
+  typeBlock(draw, `${nodes.length} 模块 · ${totalFiles} 文件 · ${fmt(totalLines)} 行`, { x: num(width - MARGIN.right - 244), y: num(height - 40), width: 244, size: 8, kind: 'sans', fill: palette.mist, maxChars: 28 });
   typeBlock(draw, footNote, { x: num(width - MARGIN.right - 244), y: num(height - 28), width: 244, size: 8, kind: 'sans', fill: palette.mist, maxChars: 26 });
 
   const textOverflow = draw.text.filter(line => line.box[0] < 20 || line.box[1] < 12 || line.box[2] > width - 8 || line.box[3] > height - 4 || line.box[2] - line.box[0] > line.width + 0.01);

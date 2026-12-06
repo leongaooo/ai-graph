@@ -1,0 +1,91 @@
+{
+  "meta": { "version": "0.1", "title": "MindPilot cover", "lang": "zh-CN" },
+  "canvas": {
+    "width": 960,
+    "height": 600,
+    "viewBox": "0 0 960 600",
+    "bg": "{{slot:background}}"
+  },
+  "theme": {
+    "palette": {
+      "bg": "{{slot:background}}",
+      "fg": "{{slot:highlight}}",
+      "primary": "{{slot:primary}}",
+      "accent": "{{slot:accent}}",
+      "muted": "{{slot:muted}}"
+    },
+    "typography": {
+      "fontFamily": "system-ui, sans-serif",
+      "baseSize": 16
+    }
+  },
+  "nodes": [
+    {
+      "id": "backdrop",
+      "type": "group",
+      "attrs": { "data-role": "decor", "data-decor-type": "texture", "data-layer": "bg_base" },
+      "children": [
+        { "id": "canvas", "type": "rect", "attrs": { "x": 0, "y": 0, "width": 960, "height": 600, "fill": "{{slot:background}}" } },
+        { "id": "field", "type": "path", "attrs": { "d": "M0 120C260 150 380 70 580 100s290 90 380 30v470H0Z", "fill": "{{slot:surface}}", "opacity": ".55" } }
+      ]
+    },
+    {
+      "id": "decor-marks",
+      "type": "group",
+      "attrs": { "data-role": "decor", "data-layer": "bg" },
+      "children": [
+        { "id": "cross-tl", "type": "path", "attrs": { "d": "M74 78h18m-9-9v18", "fill": "none", "stroke": "{{slot:primary}}", "stroke-width": 1.6, "stroke-linecap": "round", "opacity": ".7" } },
+        { "id": "dot-tr", "type": "circle", "attrs": { "cx": 884, "cy": 80, "r": 5, "fill": "{{slot:accent}}" } },
+        { "id": "dot-bl", "type": "circle", "attrs": { "cx": 78, "cy": 516, "r": 4, "fill": "{{slot:muted}}" } },
+        { "id": "cross-br", "type": "path", "attrs": { "d": "M866 516h18m-9-9v18", "fill": "none", "stroke": "{{slot:muted}}", "stroke-width": 1.4, "stroke-linecap": "round" } }
+      ]
+    },
+    {
+      "id": "check-card",
+      "type": "group",
+      "attrs": { "data-role": "prop", "data-prop-kind": "container", "data-layer": "bg" },
+      "children": [
+        { "id": "card", "type": "rect", "attrs": { "x": 170, "y": 130, "width": 330, "height": 340, "rx": 24, "fill": "{{slot:surface}}", "stroke": "{{slot:muted}}", "stroke-width": 1.5 } },
+        { "id": "row-one-box", "type": "rect", "attrs": { "x": 200, "y": 200, "width": 34, "height": 34, "rx": 8, "fill": "{{slot:primary}}" } },
+        { "id": "row-one-check", "type": "path", "attrs": { "d": "M208 217l7 7 14-15", "fill": "none", "stroke": "{{slot:background}}", "stroke-width": 2.6, "stroke-linecap": "round", "stroke-linejoin": "round" } },
+        { "id": "row-one-line", "type": "rect", "attrs": { "x": 252, "y": 212, "width": 180, "height": 10, "rx": 5, "fill": "{{slot:muted}}" } },
+        { "id": "row-two-box", "type": "rect", "attrs": { "x": 200, "y": 270, "width": 34, "height": 34, "rx": 8, "fill": "{{slot:background}}", "stroke": "{{slot:muted}}", "stroke-width": 1.5 } },
+        { "id": "row-two-line", "type": "rect", "attrs": { "x": 252, "y": 282, "width": 150, "height": 10, "rx": 5, "fill": "{{slot:muted}}" } },
+        { "id": "row-three-box", "type": "rect", "attrs": { "x": 200, "y": 340, "width": 34, "height": 34, "rx": 8, "fill": "{{slot:background}}", "stroke": "{{slot:muted}}", "stroke-width": 1.5 } },
+        { "id": "row-three-line", "type": "rect", "attrs": { "x": 252, "y": 352, "width": 120, "height": 10, "rx": 5, "fill": "{{slot:muted}}" } }
+      ]
+    },
+    {
+      "id": "branches",
+      "type": "group",
+      "attrs": { "data-role": "prop", "data-layer": "fg" },
+      "children": [
+        { "id": "link-one", "type": "line", "attrs": { "x1": 500, "y1": 217, "x2": 580, "y2": 217, "stroke": "{{slot:muted}}", "stroke-width": 1.6 } },
+        { "id": "link-two", "type": "line", "attrs": { "x1": 500, "y1": 287, "x2": 580, "y2": 287, "stroke": "{{slot:muted}}", "stroke-width": 1.6 } },
+        { "id": "link-three", "type": "line", "attrs": { "x1": 500, "y1": 357, "x2": 580, "y2": 357, "stroke": "{{slot:muted}}", "stroke-width": 1.6 } },
+        { "id": "chip-one", "type": "rect", "attrs": { "x": 580, "y": 195, "width": 150, "height": 44, "rx": 12, "fill": "{{slot:background}}", "stroke": "{{slot:primary}}", "stroke-width": 1.5 } },
+        { "id": "chip-one-dot", "type": "circle", "attrs": { "cx": 604, "cy": 217, "r": 6, "fill": "{{slot:primary}}" } },
+        { "id": "chip-two", "type": "rect", "attrs": { "x": 580, "y": 265, "width": 150, "height": 44, "rx": 12, "fill": "{{slot:background}}", "stroke": "{{slot:primary}}", "stroke-width": 1.5 } },
+        { "id": "chip-two-dot", "type": "circle", "attrs": { "cx": 604, "cy": 287, "r": 6, "fill": "{{slot:primary}}" } },
+        { "id": "chip-three", "type": "rect", "attrs": { "x": 580, "y": 335, "width": 150, "height": 44, "rx": 12, "fill": "{{slot:background}}", "stroke": "{{slot:primary}}", "stroke-width": 1.5 } },
+        { "id": "chip-three-dot", "type": "circle", "attrs": { "cx": 604, "cy": 357, "r": 6, "fill": "{{slot:primary}}" } }
+      ]
+    },
+    {
+      "id": "goal-flag",
+      "type": "group",
+      "attrs": { "data-role": "prop", "data-layer": "fg" },
+      "children": [
+        { "id": "pole", "type": "line", "attrs": { "x1": 790, "y1": 180, "x2": 790, "y2": 360, "stroke": "{{slot:highlight}}", "stroke-width": 3, "stroke-linecap": "round" } },
+        { "id": "flag", "type": "path", "attrs": { "d": "M790 184L850 200 790 224Z", "fill": "{{slot:accent}}" } },
+        { "id": "flag-link", "type": "path", "attrs": { "d": "M730 217C760 210 772 202 790 200", "fill": "none", "stroke": "{{slot:muted}}", "stroke-width": 1.4, "stroke-dasharray": "5 6" } }
+      ]
+    }
+  ],
+  "animations": [],
+  "a11y": {
+    "title": "{{slot:title}}",
+    "desc": "{{slot:description}}",
+    "reducedMotion": { "strategy": "none" }
+  }
+}
