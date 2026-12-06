@@ -8,13 +8,25 @@
 import { createHash } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { canvas, esc, layout, palette, paper, typeBlock } from './ink.mjs';
+import { advance, canvas, esc, layout, palette, paper, typeBlock } from './ink.mjs';
 
 const layers = ['paper', 'grid', 'env', 'subject', 'prop', 'type', 'texture'];
 const sha1 = value => createHash('sha1').update(value).digest('hex');
 const num = value => Number(value.toFixed(2));
 
 const MARGIN = { left: 40, right: 40, top: 28 };
+
+// 图形打开时条依次长出来。这不是装饰：它把"从大到小"的阅读顺序演了一遍，
+// 读者不需要先知道自己该看哪儿。尊重 reduced-motion。
+const MOTION = `
+.grow{transform-box:fill-box;transform-origin:0% 50%;animation:grow .62s cubic-bezier(.22,.9,.24,1) both}
+@keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.draw{stroke-dasharray:1;stroke-dashoffset:1;animation:trace var(--dur,.9s) cubic-bezier(.3,.85,.35,1) var(--delay,0s) both}
+@keyframes trace{to{stroke-dashoffset:0}}
+.fade{opacity:0;animation:fade .26s ease-out var(--delay,0s) both}
+@keyframes fade{to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.grow,.draw,.fade{animation:none;opacity:1;stroke-dashoffset:0}}
+`;
 const HEADER_H = 92;
 const BAND_GAP = 14;
 const CARD_H = 74;
@@ -109,9 +121,14 @@ function renderDesktop(art, outDir, semanticReport) {
   const unknownSuffixes = new Set((art.unknowns ?? []).map(item => String(item.id).replace(/^u-/u, '')));
   const unknownCount = unknownSuffixes.size;
 
-  const emitPath = (d, { color, lineWidth = 1.2, dash = '', dataRef, status, role, opacity = 1 }) => {
+  // 实线路径用 pathLength=1 归一化长度，入场时可以从头描到尾；
+  // 虚线状态本身要占 stroke-dasharray，就不给它做描边动画。
+  const emitPath = (d, { color, lineWidth = 1.2, dash = '', dataRef, status, role, opacity = 1, motion = null }) => {
+    const trace = motion !== null && !dash
+      ? ` pathLength="1" class="draw" style="--delay:${num(motion)}s"`
+      : '';
     draw.emit(
-      `<path d="${d}" fill="none" stroke="${color}" stroke-width="${lineWidth}" stroke-linecap="round" stroke-linejoin="miter"${dash ? ` stroke-dasharray="${dash}"` : ''}${opacity === 1 ? '' : ` opacity="${opacity}"`}${dataRef ? ` data-ref="${esc(dataRef)}"` : ''}${status ? ` data-status="${esc(status)}"` : ''}${role ? ` data-role="${esc(role)}"` : ''}/>`
+      `<path d="${d}" fill="none" stroke="${color}" stroke-width="${lineWidth}" stroke-linecap="round" stroke-linejoin="miter"${dash ? ` stroke-dasharray="${dash}"` : ''}${opacity === 1 ? '' : ` opacity="${opacity}"`}${trace}${dataRef ? ` data-ref="${esc(dataRef)}"` : ''}${status ? ` data-status="${esc(status)}"` : ''}${role ? ` data-role="${esc(role)}"` : ''}/>`
     );
   };
 
@@ -151,14 +168,22 @@ function renderDesktop(art, outDir, semanticReport) {
   draw.layer('type');
   typeBlock(draw, '行数 √', { x: 40, y: num(TOP_Y - 8), width: 44, size: 7.5, kind: 'sans', fill: palette.mist, maxChars: 6 });
 
-  // ── 标题区
+  // ── 标题区：标题写成结论，不写成名词。
+  // "ai-graph" 这种标题什么也没说；一句带着数字的判断才是这张图存在的理由。
   const repoTitle = String(art.copy?.title ?? art.source?.title ?? '仓库结构');
+  const lineTotal = nodes.reduce((sum, node) => sum + (entityById.get(node.ref)?.lineCount ?? 0), 0) || 1;
+  const heaviest = [...nodes].sort((a, b) => (entityById.get(b.ref)?.lineCount ?? 0) - (entityById.get(a.ref)?.lineCount ?? 0))[0];
+  const heaviestShare = Math.round(((entityById.get(heaviest?.ref)?.lineCount ?? 0) / lineTotal) * 100);
+  const heaviestName = String(entityById.get(heaviest?.ref)?.label ?? '');
+  const headline = heaviestShare >= 45
+    ? `${heaviestShare}% 的代码堆在 ${heaviestName} 一个模块里`
+    : `${heaviestName} 最大，也只占 ${heaviestShare}%`;
   draw.layer('type');
-  typeBlock(draw, 'REPO STRUCTURE', { x: MARGIN.left, y: MARGIN.top + 10, width: 260, size: 9, kind: 'sans', spacing: 1.6, fill: palette.mist, maxChars: 20 });
-  typeBlock(draw, repoTitle, { x: MARGIN.left, y: MARGIN.top + 44, width: 620, size: 25, kind: 'title', weight: 600, maxChars: 30 });
+  typeBlock(draw, `REPO STRUCTURE · ${repoTitle}`, { x: MARGIN.left, y: MARGIN.top + 10, width: 520, size: 9, kind: 'sans', spacing: 1.6, fill: palette.mist, maxChars: 44 });
+  typeBlock(draw, headline, { x: MARGIN.left, y: MARGIN.top + 46, width: 860, size: 27, kind: 'title', weight: 600, maxChars: 34 });
   const subtitle = art.copy?.subtitle ?? '';
   if (subtitle) {
-    typeBlock(draw, subtitle, { x: MARGIN.left, y: MARGIN.top + 66, width: 640, size: 10.5, kind: 'sans', fill: palette.tone, maxChars: 70 });
+    typeBlock(draw, subtitle, { x: MARGIN.left, y: MARGIN.top + 72, width: 900, size: 10, kind: 'sans', fill: palette.tone, maxChars: 90 });
   }
 
   // ── 读法：一行图注，不用图例框——图例框是仪表盘语言，会跟正文抢位置
@@ -273,9 +298,9 @@ function renderDesktop(art, outDir, semanticReport) {
     const cy = num(Math.min(fromY, toY) - lift);
 
     draw.layer('prop');
-    emitPath(`M${fromX} ${fromY}Q${cx} ${cy} ${toX} ${toY}`, { color, lineWidth: 1.5, dash, dataRef: edge.id, status, role: 'edge' });
+    emitPath(`M${fromX} ${fromY}Q${cx} ${cy} ${toX} ${toY}`, { color, lineWidth: 1.5, dash, dataRef: edge.id, status, role: 'edge', motion: 0.55 + index * 0.32 });
     // 起点落一个实心小点，箭头落在终点：一眼分清谁依赖谁
-    draw.emit(`<circle cx="${fromX}" cy="${fromY}" r="2.6" fill="${color}"/>`);
+    draw.emit(`<circle class="fade" style="--delay:${num(0.5 + index * 0.32)}s" cx="${fromX}" cy="${fromY}" r="2.6" fill="${color}"/>`);
 
     const tx = toX - cx;
     const ty = toY - cy;
@@ -287,7 +312,7 @@ function renderDesktop(art, outDir, semanticReport) {
     const back = 7;
     const half = 3.4;
     draw.emit(
-      `<path d="M${toX} ${toY}L${num(toX - ux * back + px * half)} ${num(toY - uy * back + py * half)}L${num(toX - ux * back - px * half)} ${num(toY - uy * back - py * half)}Z" fill="${color}" data-ref="${esc(edge.id)}" data-status="${esc(status)}" data-role="arrowhead"/>`
+      `<path class="fade" style="--delay:${num(1.32 + index * 0.32)}s" d="M${toX} ${toY}L${num(toX - ux * back + px * half)} ${num(toY - uy * back + py * half)}L${num(toX - ux * back - px * half)} ${num(toY - uy * back - py * half)}Z" fill="${color}" data-ref="${esc(edge.id)}" data-status="${esc(status)}" data-role="arrowhead"/>`
     );
 
     const left = Math.min(fromX, toX);
@@ -308,7 +333,8 @@ function renderDesktop(art, outDir, semanticReport) {
   draw.emit(`<line x1="${MARGIN.left}" y1="${ruleY}" x2="${num(width - MARGIN.right)}" y2="${ruleY}" stroke="${palette.mist}" stroke-width="0.6"/>`);
   draw.layer('type');
   if (claim) {
-    typeBlock(draw, claim.text, { x: MARGIN.left, y: num(height - 30), width: num(width - MARGIN.left - MARGIN.right - 210), size: 10.5, kind: 'sans', fill: palette.ink, maxChars: 140 });
+    // 标题已经说了"谁最大"，这段就别用同样重的字号再说一遍，降成图注的口气
+    typeBlock(draw, claim.text, { x: MARGIN.left, y: num(height - 32), width: num(width - MARGIN.left - MARGIN.right - 240), size: 9, kind: 'sans', fill: palette.tone, maxChars: 150 });
   }
   const edgeCount = (art.view.edges ?? []).length;
   // 之前写「2 条依赖 · 其中 4 条未确认」是错的：unknown 标的是"这个模块的依赖没抽到"，
@@ -316,8 +342,8 @@ function renderDesktop(art, outDir, semanticReport) {
   const footNote = unknownCount > 0
     ? `${edgeCount} 条依赖边 · ${unknownCount} 个模块的依赖未确认`
     : `${edgeCount} 条依赖边 · 均有 import 证据`;
-  typeBlock(draw, `${nodes.length} 模块 · ${totalFiles} 文件 · ${fmt(totalLines)} 行`, { x: num(width - MARGIN.right - 244), y: num(height - 40), width: 244, size: 8, kind: 'sans', fill: palette.mist, maxChars: 28 });
-  typeBlock(draw, footNote, { x: num(width - MARGIN.right - 244), y: num(height - 28), width: 244, size: 8, kind: 'sans', fill: palette.mist, maxChars: 26 });
+  // 总量在上方副标里已经写过，别再重复一遍；这里只放主图没表达的那件事
+  typeBlock(draw, footNote, { x: num(width - MARGIN.right - 268), y: num(height - 32), width: 268, size: 8, kind: 'sans', fill: palette.mist, maxChars: 32 });
 
   const textOverflow = draw.text.filter(line => line.box[0] < 20 || line.box[1] < 12 || line.box[2] > width - 8 || line.box[3] > height - 4 || line.box[2] - line.box[0] > line.width + 0.01);
   if (textOverflow.length) throw new Error(`文字超框：${textOverflow.map(line => line.text).join('、')}`);
@@ -337,6 +363,8 @@ function renderDesktop(art, outDir, semanticReport) {
   <title id="scene-title">${esc(repoTitle)}</title>
   <desc id="scene-desc">${esc(art.intent?.text ?? '')}</desc>
   <defs>${stock.defs}</defs>
+  <style>${MOTION}</style>
+  <style>${MOTION}</style>
 ${layers.map(layer => `  <g id="${layer}">\n${format(draw.groups[layer])}\n  </g>`).join('\n')}
 </svg>\n`;
 
@@ -367,78 +395,206 @@ function scopeStatus(art, elementId) {
 }
 
 function renderMobile(art, outDir, semanticReport) {
+  // 移动端不是桌面图的缩小版。390px 宽只放得下三四根柱子，"十一柱并排"必然塌成牙签，
+  // 所以这里换了信息架构：先给结论（谁最大、占多少），再给一条 100% 占比带看全貌，
+  // 然后按层摊开横条——横条左侧能放长标签，读者不用歪头也不用缩放。
+  // 依据：Proteus(CHI'24) 的移动适配三层级（拓扑→参考系→图元）、Datawrapper/Pudding 的
+  // "移动端横条优于竖条、≤7 条、直接标注不设图例"、以及"标题写结论不写名词"。
   const width = 390;
+  const M = 30;
+  const inner = width - M * 2;
   const draw = layout({ origin: [0, 0], angles: [0, 0] }, art.seed);
   const stock = paper(art.seed);
   const scope = makeScope(art);
   const entityById = new Map((art.entities ?? []).map(item => [item.id, item]));
+  const elementById = new Map((art.view.elements ?? []).map(item => [item.id, item]));
   const nodes = (art.view.elements ?? []).filter(item => item.kind === 'node');
-  const maxLines = Math.max(1, ...nodes.map(item => entityById.get(item.ref)?.lineCount ?? 0));
+  const rows = nodes.map(item => {
+    const entity = entityById.get(item.ref) ?? {};
+    return {
+      id: item.id,
+      label: String(entity.label ?? item.id),
+      files: Number(entity.fileCount ?? 0),
+      lines: Number(entity.lineCount ?? 0),
+      element: item
+    };
+  });
+  const totalLines = rows.reduce((sum, row) => sum + row.lines, 0) || 1;
+  const totalFiles = rows.reduce((sum, row) => sum + row.files, 0);
+  const maxLines = Math.max(1, ...rows.map(row => row.lines));
+  const shareOf = row => row.lines / totalLines;
+  const pct = value => Math.round(value * 100);
+  const ranked = [...rows].sort((a, b) => b.lines - a.lines);
+  const top = ranked[0];
+  const unknownIds = rows.filter(row => scopeStatus(art, row.id) === 'unknown').map(row => row.label);
+
+  // 结论块：只有真的存在"一家独大"时才这么写，否则别硬造标题
+  const topShare = pct(shareOf(top));
 
   draw.layer('paper');
-  draw.emit(`<rect width="${width}" height="860" fill="${palette.paper}"/>`);
+  draw.emit(`<rect width="${width}" height="2200" fill="${palette.paper}"/>`);
 
-  const repoTitle = String(art.copy?.title ?? art.source?.title ?? '仓库结构');
   draw.layer('type');
-  typeBlock(draw, 'REPO STRUCTURE', { x: 24, y: 34, width: 240, size: 8.5, kind: 'sans', spacing: 1.5, fill: palette.mist, maxChars: 20 });
-  typeBlock(draw, repoTitle, { x: 24, y: 66, width: 342, size: 19, kind: 'title', weight: 600, maxChars: 22 });
-  if (art.copy?.subtitle) {
-    typeBlock(draw, art.copy.subtitle, { x: 24, y: 88, width: 342, size: 10, kind: 'sans', fill: palette.tone, maxChars: 40 });
-  }
+  typeBlock(draw, 'REPO STRUCTURE', { x: M, y: 34, width: inner, size: 7.5, kind: 'sans', spacing: 2, fill: palette.mist, maxChars: 16 });
+  const repoTitle = String(art.copy?.title ?? art.source?.title ?? '仓库结构');
+  typeBlock(draw, repoTitle, { x: M, y: 60, width: inner, size: 18, kind: 'title', weight: 600, maxChars: 24 });
+  typeBlock(draw, `${totalFiles} 文件 · ${fmt(totalLines)} 行 · ${rows.length} 模块`, {
+    x: M, y: 80, width: inner, size: 8.5, kind: 'sans', fill: palette.tone, maxChars: 34
+  });
 
+  draw.layer('prop');
+  draw.emit(`<line x1="${M}" y1="100" x2="${width - M}" y2="100" stroke="${palette.mist}" stroke-width="0.6"/>`);
+
+  // ── 一、结论先说：一个巨大的比例数字
+  draw.layer('type');
+  typeBlock(draw, `${topShare}%`, { x: M, y: 172, width: 220, size: 74, kind: 'title', weight: 600, fill: palette.ink, maxChars: 4 });
+  typeBlock(draw, `的代码都在 ${top.label} 里`, { x: M, y: 206, width: inner, size: 12, kind: 'sans', fill: palette.tone, maxChars: 26 });
+  typeBlock(draw, `${fmt(top.lines)} 行 / ${top.files} 个文件，第二名 ${ranked[1]?.label ?? '—'} 只有 ${pct(shareOf(ranked[1] ?? top))}%`, {
+    x: M, y: 220, width: inner, size: 8.5, kind: 'sans', fill: palette.mist, maxChars: 44
+  });
+
+  // ── 二、占比带：一条 100% 宽的横条，宽度就是份额
+  const bandY = 254;
+  const bandH = 30;
+  draw.layer('subject');
+  let cursor = M;
   const bandBoxes = [];
-  let y = 132;
+  // 移动端一条带上超过 7 段就成了碎齿，读者数不出也认不出。
+  // 体量 < 2.5% 的合并成"其他 N 个"，它们的精确值在下面分层横条里一个不少。
+  const keep = rows.length > 7 ? rows.filter(row => shareOf(row) >= 0.03) : rows;
+  const merged = rows.filter(row => !keep.includes(row));
+  const segments = merged.length
+    ? [...keep, { id: 'band-rest', label: `其他 ${merged.length} 个`, files: merged.reduce((n, r) => n + r.files, 0), lines: merged.reduce((n, r) => n + r.lines, 0), rest: true }]
+    : rows;
+  for (const row of segments) {
+    const w = Math.max(2.2, shareOf(row) * inner);
+    const emphasize = row.id === top.id;
+    draw.emit(`<rect class="grow" style="animation-delay:${num(0.05 * segments.indexOf(row))}s" x="${num(cursor)}" y="${bandY}" width="${num(Math.max(1, w - 1.4))}" height="${bandH}" fill="${palette.ink}" opacity="${emphasize ? 0.88 : row.rest ? 0.1 : 0.22}" data-ref="${esc(row.id)}" data-status="${row.rest ? 'inferred' : esc(scopeStatus(art, row.id))}" data-role="node"/>`);
+    if (w > 40) {
+      draw.layer('type');
+      typeBlock(draw, row.label, { x: num(cursor + 5), y: bandY + 17, width: num(w - 8), size: 7.5, kind: 'mono', fill: emphasize ? palette.paper : palette.tone, maxChars: 10 });
+      draw.layer('subject');
+    }
+    if (!row.rest) scope.add({ id: row.id, kind: 'node', bbox: [cursor, bandY, cursor + w, bandY + bandH] });
+    cursor += w;
+  }
+  draw.layer('type');
+  typeBlock(draw, '每一段的宽度 = 该模块占全仓行数的比例', { x: M, y: bandY + bandH + 18, width: inner, size: 7.5, kind: 'sans', fill: palette.mist, maxChars: 30 });
+
+  // ── 三、按层摊开：横条 + 直接标注
+  let y = bandY + bandH + 58;
+  draw.layer('type');
+  typeBlock(draw, '按层看', { x: M, y, width: inner, size: 9.5, kind: 'sans', spacing: 1.2, fill: palette.tone, maxChars: 8 });
+  y += 10;
+  draw.layer('prop');
+  draw.emit(`<line x1="${M}" y1="${y}" x2="${width - M}" y2="${y}" stroke="${palette.ink}" stroke-width="0.8" opacity="0.5"/>`);
+  y += 26;
+
+  // 体量决定字号和条粗，而不是所有行一个模子。这样一屏里会出现"重—轻"的节奏，
+  // 眼睛先落在大模块上，再往下扫细节，不用逐行读数字。
+  const TIER = [
+    { size: 19, bar: 9, row: 88, gap: 6 },
+    { size: 15, bar: 7, row: 70, gap: 6 },
+    { size: 12.5, bar: 5, row: 56, gap: 6 },
+    { size: 10.5, bar: 3.4, row: 46, gap: 5 }
+  ];
+  const tierOf = share => (share >= 0.4 ? 0 : share >= 0.15 ? 1 : share >= 0.05 ? 2 : 3);
+
   for (const band of art.view.bands ?? []) {
+    const bandStartY = y;
+    y += 10;
+    draw.layer('prop');
+    draw.emit(`<line x1="${M}" y1="${num(y - 3)}" x2="${M + 10}" y2="${num(y - 3)}" stroke="${palette.ink}" stroke-width="1.4" opacity="0.45"/>`);
     draw.layer('type');
-    draw.emit(`<line x1="24" y1="${y - 8}" x2="366" y2="${y - 8}" stroke="${palette.mist}" stroke-width="0.6"/>`);
-    typeBlock(draw, band.label ?? band.id, { x: 24, y: y + 6, width: 60, size: 9.5, kind: 'sans', fill: palette.tone, maxChars: 4 });
-    y += 18;
+    typeBlock(draw, String(band.label ?? band.id), { x: M + 16, y, width: 90, size: 8.5, kind: 'sans', spacing: 1.4, fill: palette.tone, maxChars: 6 });
+    y += 10;
 
     for (const nodeId of band.nodes ?? []) {
-      const element = (art.view.elements ?? []).find(item => item.id === nodeId);
-      const entity = entityById.get(element.ref) ?? {};
-      const rowH = 44;
-      const rawSummary = typeof entity.summary === 'string' ? entity.summary.trim() : '';
-      const stripped = rawSummary.replace(/^\d+\s*个文件[，,]\s*/u, '');
-      const summary = /^平铺在模块根目录/u.test(stripped) ? '' : trimToRoom(stripped, 26);
+      const row = rows.find(item => item.id === nodeId);
+      if (!row) continue;
+      const share = shareOf(row);
+      const tier = TIER[tierOf(share)];
+      const rowH = tier.row;
+      const rowIndex = rows.indexOf(row);
+      const barW = Math.max(2.5, Math.sqrt(row.lines / maxLines) * inner);
+      const nameY = y + tier.size + 6;
 
-      // 和桌面版一样不画卡片：一行一条分隔线 + 左侧一小段墨条，
-      // 白底圆角框在窄屏上会变成"十个胶囊"，和桌面那版不是同一套语言。
-      draw.layer('subject');
-      draw.emit(`<rect x="24" y="${y}" width="342" height="${rowH}" fill="none" data-ref="${esc(nodeId)}" data-status="${esc(scopeStatus(art, nodeId))}" data-role="node"/>`);
-      draw.emit(`<line x1="24" y1="${num(y + rowH)}" x2="366" y2="${num(y + rowH)}" stroke="${palette.mist}" stroke-width="0.5" opacity="0.55"/>`);
-      draw.emit(`<line x1="24" y1="${num(y + 6)}" x2="24" y2="${num(y + rowH - 6)}" stroke="${palette.ink}" stroke-width="2.4" opacity="0.35"/>`);
-
-      // 没有摘要的模块不占那行，名称与统计一起往中间收，别留一条空带
-      const hasSummary = Boolean(summary);
       draw.layer('type');
-      typeBlock(draw, String(entity.label ?? nodeId), { x: 34, y: y + (hasSummary ? 17 : 20), width: 220, size: 11, kind: 'mono', fill: palette.ink, maxChars: 24 });
-      if (hasSummary) {
-        typeBlock(draw, summary, { x: 34, y: y + 30, width: 320, size: 7.8, kind: 'sans', fill: palette.tone, maxChars: 30 });
-      }
-      typeBlock(draw, `${entity.fileCount ?? 0} 文件 · ${fmt(entity.lineCount ?? 0)} 行`, { x: 34, y: y + (hasSummary ? 41 : 34), width: 220, size: 8, kind: 'sans', fill: palette.mist, maxChars: 24 });
-      y += rowH + 5;
-      scope.add({ id: nodeId, kind: 'node', bbox: [24, y - rowH - 5, 366, y - 5] });
+      typeBlock(draw, row.label, { x: M, y: nameY, width: inner - 96, size: tier.size, kind: 'mono', fill: palette.ink, maxChars: 20 });
+      const lineLabel = `${fmt(row.lines)} 行`;
+      const valueSize = Math.max(8.5, tier.size * 0.62);
+      typeBlock(draw, lineLabel, { x: width - M - advance(lineLabel, valueSize), y: nameY, width: 96, size: valueSize, kind: 'sans', fill: palette.tone, maxChars: 14 });
+
+      draw.layer('subject');
+      draw.emit(`<rect class="grow" style="animation-delay:${num(0.28 + rowIndex * 0.055)}s" x="${M}" y="${num(nameY + 7)}" width="${num(barW)}" height="${tier.bar}" fill="${palette.ink}" opacity="0.32" data-ref="${esc(nodeId)}" data-status="${esc(scopeStatus(art, nodeId))}" data-role="node"/>`);
+
+      draw.layer('type');
+      typeBlock(draw, `${row.files} 文件 · ${share < 0.005 ? `<1` : pct(share)}%`, { x: M, y: num(nameY + tier.bar + 20), width: inner, size: Math.max(7.5, tier.size * 0.56), kind: 'sans', fill: palette.mist, maxChars: 22 });
+
+      draw.layer('prop');
+      draw.emit(`<line x1="${M}" y1="${num(y + rowH - 7)}" x2="${width - M}" y2="${num(y + rowH - 7)}" stroke="${palette.mist}" stroke-width="0.5" opacity="0.55"/>`);
+      scope.add({ id: nodeId, kind: 'node', bbox: [M, y, width - M, y + rowH - 7] });
+      y += rowH;
     }
-    bandBoxes.push({ id: band.id, bbox: [24, y - 20, 366, y - 6] });
-    y += 6;
+    bandBoxes.push({ id: band.id, bbox: [M, bandStartY - 8, width - M, y - 8] });
+    y += 16;
   }
 
+  // ── 四、依赖：只有两条，别画网，写成句子更快
+  y += 8;
+  draw.layer('prop');
+  draw.emit(`<line x1="${M}" y1="${y}" x2="${width - M}" y2="${y}" stroke="${palette.ink}" stroke-width="0.8" opacity="0.5"/>`);
+  y += 22;
+  draw.layer('type');
+  const edges = art.view.edges ?? [];
+  typeBlock(draw, `依赖 · ${edges.length} 条`, { x: M, y, width: inner, size: 9.5, kind: 'sans', spacing: 1.2, fill: palette.tone, maxChars: 10 });
+  y += 20;
+  for (const edge of edges) {
+    const relation = (art.relations ?? []).find(item => item.id === edge.ref);
+    if (!relation) throw new Error(`依赖引用了不存在的 relation：${edge.ref}`);
+    const nameOf = ref => rows.find(item => item.id === `node-${String(ref).replace(/^ent-/u, '')}`)?.label ?? String(ref);
+    const text = `${nameOf(relation.from)} → ${nameOf(relation.to)}`;
+    draw.layer('prop');
+    draw.emit(`<line x1="${M}" y1="${num(y - 8)}" x2="${M}" y2="${num(y + 1)}" stroke="${palette.teal}" stroke-width="2.2" opacity="0.85"/>`);
+    draw.layer('type');
+    typeBlock(draw, text, { x: M + 12, y, width: inner - 12, size: 10, kind: 'mono', fill: palette.ink, maxChars: 24 });
+    y += 19;
+  }
+  if (unknownIds.length) {
+    y += 4;
+    draw.layer('amber');
+    draw.emit(`<rect x="${M}" y="${num(y - 8)}" width="6" height="6" fill="none" stroke="${palette.amber}" stroke-width="0.9"/>`);
+    draw.layer('type');
+    typeBlock(draw, `${unknownIds.length} 个模块没查到依赖：${unknownIds.join('、')}`, { x: M + 12, y, width: inner - 12, size: 8, kind: 'sans', fill: palette.tone, maxChars: 40 });
+    y += 16;
+  }
+
+  // ── 五、证据脚注
   const claim = (art.claims ?? []).find(item => item.id === art.view.focus);
   if (claim) {
+    y += 10;
     draw.layer('type');
-    draw.emit(`<line x1="24" y1="${y}" x2="366" y2="${y}" stroke="${palette.mist}" stroke-width="0.6"/>`);
-    typeBlock(draw, claim.text, { x: 24, y: y + 18, width: 342, size: 10, kind: 'sans', fill: palette.ink, maxChars: 44 });
+    typeBlock(draw, claim.text, { x: M, y, width: inner, size: 9.5, kind: 'sans', fill: palette.ink, maxChars: 40 });
+    y += Math.ceil(claim.text.length / 40) * 12 + 8;
   }
+  draw.layer('type');
+  typeBlock(draw, '条长按行数开方 · 模块与依赖均可回指 repomap.json', {
+    x: M, y: y + 6, width: inner, size: 7, kind: 'sans', fill: palette.mist, maxChars: 30
+  });
+  const height = Math.ceil(Math.max(y + 40, 760));
 
+  // 画布高度在算完内容后才知道，先补一层纸和颗粒
+  draw.layer('paper');
+  draw.emit(`<rect width="${width}" height="${height}" fill="${palette.paper}"/>`);
   draw.layer('texture');
   draw.emit(stock.grain);
 
   const format = entries => entries.map(entry => `    ${entry}`).join('\n');
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="860" viewBox="0 0 ${width} 860" role="img" aria-labelledby="mobile-scene-title" xml:lang="zh-CN">
-  <title id="mobile-scene-title">${esc(repoTitle)}</title>
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="mobile-scene-title" xml:lang="zh-CN">
+  <title id="mobile-scene-title">${esc(repoTitle)} · ${top.label} 占全仓 ${topShare}% 的行数</title>
   <desc id="mobile-scene-desc">${esc(art.intent?.text ?? '')}</desc>
   <defs>${stock.defs}</defs>
+  <style>${MOTION}</style>
 ${layers.map(layer => `  <g id="${layer}">\n${format(draw.groups[layer])}\n  </g>`).join('\n')}
 </svg>\n`;
 
@@ -448,12 +604,12 @@ ${layers.map(layer => `  <g id="${layer}">\n${format(draw.groups[layer])}\n  </g
     id: `${art.id}.mobile`,
     grammar: art.view.grammar,
     seed: art.seed,
-    canvas: { width, height: 860, viewBox: `0 0 ${width} 860` },
+    canvas: { width, height, viewBox: `0 0 ${width} ${height}` },
     source: art.source,
     focus: art.view.focus,
     elements: scope.elements,
     bands: bandBoxes,
-    metrics: { textCount: draw.text.length, maxContentY: num(maxContentY), maxHeight: 860, semanticChecks: semanticReport?.checks },
+    metrics: { textCount: draw.text.length, maxContentY: num(maxContentY), maxHeight: height, semanticChecks: semanticReport?.checks },
     svg: { file: `${art.id}.mobile.svg`, bytes: Buffer.byteLength(svg), sha1: sha1(svg) }
   };
 

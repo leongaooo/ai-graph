@@ -81,6 +81,8 @@
     - `view.bands[]`：`{ levelRef, nodes: [elementId] }`。每个 band 对应一个 `semantic.levels` 条目；band 内所有 node 必须同时出现在 `view.elements`，且每个 node 只能属于一个 band（无游离 node、无重复归属）。
     - `view.edges[]`：`{ ref, from, to }`，`ref` 必须是 `semantic.relations` 的 id，`from` / `to` 是 node 的 element id。连线在图上是**跨层折线**，`status: "supported"` 走实线，其余走虚线。
     - 门禁口径：`layersLayoutRefs` 会校验 bands 非空、band.levelRef 存在、band.nodes 非空且都在 elements 内、无游离 node、每条 edge 的 ref 是 relation 且两端在 elements 内。布局器必须覆盖全部 elements。
+    - 桌面与移动不是同一张图缩一缩：移动版换了信息架构（结论 → 100% 占比带 → 按层横条 → 依赖句子），因为 390px 放不下十一根柱子；桌面版是“基线剖面”，标题直接写结论而不是仓库名。两版共用同一份 spec 和同一套证据定位。
+    - 入场：条与弧线带 `grow`/`draw`/`fade` 三类极轻动画，只为演示阅读顺序，`prefers-reduced-motion` 下全部关闭。
     - 未知的表达：`unknown` 表示“依赖没抽到”，不是“这个模块的体量不准”，所以布局器只在柱底留一个琥珀色小方框标记，**不把整根柱子打成虚线**。
 - `focus`：主 claim id。
 - `order`：sequence 的主路径顺序；`visual_query.main_path` 优先使用它。

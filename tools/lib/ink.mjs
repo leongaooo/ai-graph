@@ -66,7 +66,7 @@ const closing = /^[，。！？、：；）》】」』〉”’…·,.!?;:%)\]]
 const opening = /[（《【「『〈“‘(\[]$/u;
 const tokenize = value => value.match(/[+−-]?\d+(?:[.,]\d+)*(?:[ \u00a0]?(?:[a-zA-Z°%]+|毫米|厘米|千米|像素|米|秒|度|档))?|[A-Za-z]+|./gu) ?? [];
 const count = value => Array.from(value).length;
-const advance = (text, size, spacing) => Array.from(text).reduce((sum, char) => sum + (/[\x00-\x7f]/u.test(char) ? 0.68 : 1.06) * size + spacing, 0);
+export const advance = (text, size, spacing = 0) => Array.from(text).reduce((sum, char) => sum + (/[\x00-\x7f]/u.test(char) ? 0.68 : 1.06) * size + spacing, 0);
 const fonts = { title: 'Songti SC, Source Han Serif SC, serif', sans: 'PingFang SC, Noto Sans CJK SC, sans-serif', mono: 'ui-monospace, Menlo, monospace' };
 
 export function typeBlock(draw, content, { x, y, width, size, lineHeight = size * 1.18, kind = 'sans', maxChars = kind === 'title' ? 12 : 22,
