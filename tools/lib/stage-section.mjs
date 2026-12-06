@@ -550,7 +550,7 @@ function rr(x, y, w, h, rad) {
   ctx.closePath();
 }
 
-let active = -1, sel = null, t0 = performance.now();
+let active = -1, sel = null, hoverBar = null, t0 = performance.now();
 
 function draw(now) {
   const t = (now - t0) / 1000;
@@ -702,6 +702,73 @@ function draw(now) {
     ctx.restore();
   });
 
+  // 连线：视线落在哪一格，就把那一格和它连着的格子用一条光连起来。
+  // 依赖关系本来就存在图里，只是以前没画出来——读者只能靠卡片里的文字去脑补。
+  const hub = sel || hoverBar;
+  if (hub && hub.rw != null) {
+    const ends = (hub.out || []).concat(hub.inn || []);
+    for (let q = 0; q < ends.length; q++) {
+      const t2 = bars.filter(function (x) { return x.id === ends[q].id; })[0];
+      if (!t2 || t2.rw == null || t2 === hub) continue;
+      const down = t2.ry > hub.ry;
+      const ax = hub.rx + hub.rw * 0.5, ay = down ? hub.ry + hub.rh : hub.ry;
+      const bx = t2.rx + t2.rw * 0.5, by = down ? t2.ry : t2.ry + t2.rh;
+      const my = (ay + by) * 0.5;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.bezierCurveTo(ax, my, bx, my, bx, by);
+      const lg = ctx.createLinearGradient(ax, ay, bx, by);
+      lg.addColorStop(0, 'rgba(160,252,240,0.42)');
+      lg.addColorStop(0.55, 'rgba(120,236,222,0.20)');
+      lg.addColorStop(1, 'rgba(120,236,222,0.07)');
+      ctx.strokeStyle = lg;
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      // 两端各留一个节点，让线看起来是"接上"的，而不是飘过去的
+      for (let nd = 0; nd < 2; nd++) {
+        const nx = nd ? bx : ax, ny = nd ? by : ay;
+        const nr = nd ? 3 : 3.6;
+        const ng = ctx.createRadialGradient(nx, ny, 0, nx, ny, nr);
+        ng.addColorStop(0, 'rgba(200,255,248,' + (nd ? '0.26' : '0.55') + ')');
+        ng.addColorStop(1, 'rgba(120,240,220,0)');
+        ctx.fillStyle = ng;
+        ctx.beginPath();
+        ctx.arc(nx, ny, nr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // 一个光点从当前格往对面漂，走到头就重来
+      const k = ((t * 0.55) + q * 0.31) % 1;
+      const u = 1 - k;
+      const px = u * u * u * ax + 3 * u * u * k * ax + 3 * u * k * k * bx + k * k * k * bx;
+      const py = u * u * u * ay + 3 * u * u * k * my + 3 * u * k * k * my + k * k * k * by;
+      const gl = ctx.createRadialGradient(px, py, 0, px, py, 6);
+      gl.addColorStop(0, 'rgba(225,255,250,0.98)');
+      gl.addColorStop(0.35, 'rgba(160,252,240,0.55)');
+      gl.addColorStop(1, 'rgba(120,240,220,0)');
+      ctx.fillStyle = gl;
+      ctx.beginPath();
+      ctx.arc(px, py, 6, 0, Math.PI * 2);
+      ctx.fill();
+      // 尾巴：沿着路径往回退一小段，做成一短条拖影
+      const k2 = Math.max(0, k - 0.09);
+      const u2 = 1 - k2;
+      const qx = u2 * u2 * u2 * ax + 3 * u2 * u2 * k2 * ax + 3 * u2 * k2 * k2 * bx + k2 * k2 * k2 * bx;
+      const qy = u2 * u2 * u2 * ay + 3 * u2 * u2 * k2 * my + 3 * u2 * k2 * k2 * my + k2 * k2 * k2 * by;
+      const tg = ctx.createLinearGradient(qx, qy, px, py);
+      tg.addColorStop(0, 'rgba(150,250,238,0)');
+      tg.addColorStop(1, 'rgba(190,255,246,0.42)');
+      ctx.strokeStyle = tg;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(qx, qy);
+      ctx.lineTo(px, py);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
   // 一道极淡的扫描光，从左往右走一遍再回来
   const cyc = (t * 0.11) % 2;
   const prog = cyc < 1 ? cyc : 2 - cyc;
@@ -843,9 +910,9 @@ function selectBar(b) {
 }
 
 canvas.addEventListener('pointermove', function (e) {
+  hoverBar = pickBar(e.offsetX, e.offsetY);
   if (e.pointerType === 'mouse' && !sel) focus(pick(e.offsetY));
-  const b = pickBar(e.offsetX, e.offsetY);
-  canvas.style.cursor = b ? 'pointer' : 'default';
+  canvas.style.cursor = (hoverBar || sel) ? 'pointer' : 'default';
 });
 canvas.addEventListener('pointerdown', function (e) {
   const b = pickBar(e.offsetX, e.offsetY);
@@ -853,7 +920,7 @@ canvas.addEventListener('pointerdown', function (e) {
   sel = null; trail.length = 0;
   focus(pick(e.offsetY));
 });
-canvas.addEventListener('pointerleave', function () { if (!sel) focus(-1); });
+canvas.addEventListener('pointerleave', function () { hoverBar = null; if (!sel) focus(-1); });
 
 window.__dbg = function () { return { PX0: PX0, PW: PW, PY0: PY0, PH: PH, VW: VW, VH: VH, layerPos: layerPos, n: bars.length, bars: bars.slice(0, 12) }; };
 window.__stageEnter = function (v) { t0 = performance.now() - v * 1400; };
