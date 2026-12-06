@@ -46,6 +46,7 @@ export function readStageData(spec) {
   return {
     bars: entities,
     headline,
+    repo: spec.copy?.repo ?? spec.copy?.title ?? spec.id ?? '',
     kicker: `REPO STRUCTURE · ${spec.copy?.title ?? spec.id ?? ''}`,
     sub: [
       `${files} 文件`,
@@ -213,9 +214,275 @@ resize();
 requestAnimationFrame(frame);
 `;
 
-export function buildStageHtml(spec, { width = DESIGN.w, height = DESIGN.h } = {}) {
+
+const MOBILE_RUNTIME = String.raw`
+
+window.onerror=(m,s,l)=>{document.getElementById('err').textContent=m+'@'+l;};
+const D=__DATA__;
+const DATA=D.bars.map(b=>[b.label,b.lines,b.files]);
+// 画布逻辑宽度锁 390（宽度编码要精确铺满），高度 = 实际可见高度。
+// 屏幕矮就把地面抬上来，屏幕高就多给光一些生长空间——不做固定 844 的硬裁。
+const W=390;
+let VH=844, FLOOR=694, MAXH=372;
+const TOTAL=DATA.reduce((s,d)=>s+d[1],0);
+const SQ=Math.sqrt(DATA[0][1]), hOf=v=>Math.pow(v,0.5)/SQ*MAXH;
+function layout(vh){
+  VH=vh;
+  FLOOR=vh-150;
+  MAXH=Math.max(210,Math.min(420,(vh-420)*0.78));
+}
+const c=document.getElementById('c'),g=c.getContext('2d');
+const DPR=Math.min(2,devicePixelRatio||1);
+// 铺满容器（cover）：宽高比不一致时裁掉上下多余的留白，绝不出现黑边。
+// 构图顶端和底部本来就是空的，裁掉不吃信息。
+function fit(){
+  const s=innerWidth/W;
+  c.width=Math.round(innerWidth*DPR);c.height=Math.round(innerHeight*DPR);
+  c.style.width=innerWidth+'px';c.style.height=innerHeight+'px';
+  g.setTransform(DPR*s,0,0,DPR*s,0,0);
+  layout(innerHeight/s);
+}
+addEventListener('resize',()=>{fit();});
+fit();
+const BG='#030507';
+let t0=performance.now(), active=-1, px=0;
+
+// 宽度按占比分配，最小 4px，剩下的按比例重分
+const M=18, INNER=W-M*2;
+const shares=DATA.map(d=>d[1]/TOTAL);
+const MIN=4;
+let widths=shares.map(s=>Math.max(MIN,s*INNER));
+let sum=widths.reduce((a,b)=>a+b,0);
+widths=widths.map(w=>w*INNER/sum);
+const X=[];let acc=M;
+for(let i=0;i<widths.length;i++){X.push(acc);acc+=widths[i];}
+
+function sprite(rgb){
+  const S=128, off=document.createElement('canvas');off.width=S;off.height=S;
+  const x=off.getContext('2d'),img=x.createImageData(S,S);
+  for(let j=0;j<S;j++){
+    const v=j/(S-1);
+    const rise=Math.min(1,v/0.05);
+    const fall=(0.55+0.45*Math.pow(v,0.8))*Math.pow(rise,1.5);
+    for(let i=0;i<S;i++){
+      const u=(i/(S-1))*2-1;
+      const a=Math.exp(-Math.pow(u*2.6,2))*fall;
+      const k=(j*S+i)*4;
+      img.data[k]=rgb[0];img.data[k+1]=rgb[1];img.data[k+2]=rgb[2];
+      img.data[k+3]=Math.round(Math.min(1,a)*255);
+    }
+  }
+  x.putImageData(img,0,0);return off;
+}
+const SP={deep:sprite([18,104,94]),mid:sprite([46,172,154]),lit:sprite([132,238,216]),core:sprite([218,255,250])};
+// 椭圆光斑：四周全渐隐，专门用于"漂浮的光"，不会留矩形边
+const ORB=(()=>{const S=128,cv2=document.createElement('canvas');cv2.width=S;cv2.height=S;
+  const x=cv2.getContext('2d'),img=x.createImageData(S,S);
+  for(let j=0;j<S;j++)for(let i=0;i<S;i++){
+    const u=(i/(S-1))*2-1,v=(j/(S-1))*2-1;
+    const a=Math.exp(-(u*u*3.2+v*v*2.4))-0.036;
+    const k=(j*S+i)*4;img.data[k]=218;img.data[k+1]=255;img.data[k+2]=250;
+    img.data[k+3]=Math.round(Math.max(0,Math.min(1,a))*255);
+  }
+  x.putImageData(img,0,0);return cv2;})();
+
+// 尘埃：从地面向上飘，被光柱吸引
+const dust=[];for(let i=0;i<46;i++)dust.push({x:Math.random()*W,y:FLOOR-Math.random()*40,r:Math.random()*1.4+.4,sp:.12+Math.random()*.28,ph:Math.random()*6.28});
+
+function seg(i,time){
+  const d=DATA[i], w=widths[i], x=X[i];
+  const h=hOf(d[1]), top=FLOOR-h, main=i===0;
+  const on=active===i, any=active>=0;
+  const dim=any&&!on?0.20:1;
+  const br=0.92+0.08*Math.sin(time*0.55-i*0.5);
+  const boost=on?1.8:1;
+  const ww=w*0.86, cx=x+w/2;
+  g.save();
+  g.globalCompositeOperation='lighter';
+  // 底层光晕：让整段有依托
+  const halo=[1.5,main?0.10:0.035+0.03*Math.min(1,shares[i]*9)];
+  g.globalAlpha=dim*br*halo[1]*boost;
+  g.drawImage(SP.deep,cx-ww*halo[0]/2,top,ww*halo[0],h);
+  // 细光束：条数 = 文件数（压缩后的），段内亮中间、暗两侧
+  // 束数随文件数增长，但压得很低：3 条以内为主，避免变条形码
+  const n=Math.max(1,Math.min(4,Math.round(Math.pow(d[2],0.34))));
+  for(let k=0;k<n;k++){
+    const u=n===1?0.5:(k/(n-1));                 // 0..1
+    const prof=0.55+0.45*Math.sin(Math.PI*(0.15+0.7*u));
+    const bx=cx+(u-0.5)*ww*0.62;
+    const bw=Math.max(ww*0.30,10)*(n===1?1:0.85);
+    const ph=Math.sin(time*0.7-i*0.7-k*1.9)*0.5+0.5;
+    const al=(main?0.34:0.15+0.10*Math.min(1,shares[i]*9))*prof*(0.80+0.20*ph)*dim*br*boost;
+    g.globalAlpha=al;
+    g.drawImage(SP.core,bx-bw*1.4,top,bw*2.8,h);
+    g.globalAlpha=al*0.85;
+    g.drawImage(SP.mid,bx-bw*2.2,top,bw*4.4,h);
+  }
+  // 内部上升的光：让它活着
+  for(let k=0;k<2;k++){
+    const p=((time*0.09+i*0.11+k*0.5)%1);
+    const y=FLOOR-p*h, bh=Math.max(60,h*0.30);
+    g.globalAlpha=dim*br*(main?0.18:0.07)*Math.sin(p*Math.PI)*boost;
+    g.drawImage(ORB,cx-ww*0.55,y-bh/2,ww*1.1,bh);
+  }
+  // 顶沿亮线
+  const tg=g.createLinearGradient(cx-ww*0.5,top,cx+ww*0.5,top);
+  tg.addColorStop(0,'rgba(225,255,248,0)');
+  tg.addColorStop(0.5,'rgba(232,255,251,'+((main?0.9:0.40)*dim*br)+')');
+  tg.addColorStop(1,'rgba(225,255,248,0)');
+  g.globalAlpha=1;g.fillStyle=tg;
+  g.fillRect(cx-ww*0.5,top-(main?1:0.7),ww,main?1.9:1.3);
+  g.restore();
+}
+function frame(now){
+  const time=(now-t0)/1000;
+  g.globalCompositeOperation='source-over';g.globalAlpha=1;
+  g.fillStyle=BG;g.fillRect(0,0,W,VH);
+  // 背景：上方光源 + 下方地面反光
+  let rg=g.createRadialGradient(W*0.5+px*10,-60,10,W*0.5,240,620);
+  rg.addColorStop(0,'rgba(18,54,52,0.85)');rg.addColorStop(0.5,'rgba(7,16,18,0.9)');rg.addColorStop(1,'rgba(3,5,7,1)');
+  g.fillStyle=rg;g.fillRect(0,0,W,VH);
+
+  // 地面雾
+  const fg=g.createLinearGradient(0,FLOOR-120,0,FLOOR+10);
+  fg.addColorStop(0,'rgba(20,90,84,0)');
+  fg.addColorStop(1,'rgba(26,110,100,'+(0.16+0.03*Math.sin(time*0.6))+')');
+  g.fillStyle=fg;g.fillRect(0,FLOOR-120,W,130);
+
+  // 光带
+  for(let i=DATA.length-1;i>=0;i--)seg(i,time);
+
+  // 地面线
+  g.globalCompositeOperation='source-over';
+  const gl=g.createLinearGradient(0,0,W,0);
+  gl.addColorStop(0,'rgba(150,240,225,0)');gl.addColorStop(0.5,'rgba(160,245,230,0.28)');gl.addColorStop(1,'rgba(150,240,225,0)');
+  g.fillStyle=gl;g.fillRect(M,FLOOR,W-M*2,1);
+  // 每段自己的地面渗光（不用整条矩形，否则像铺了一条地毯）
+  g.globalCompositeOperation='lighter';
+  for(let i=0;i<DATA.length;i++){
+    const cx=X[i]+widths[i]/2;
+    g.globalAlpha=(i===0?0.22:0.08)*Math.min(1,shares[i]*10);
+    g.drawImage(ORB,cx-widths[i]*0.44,FLOOR-7,widths[i]*0.88,26);
+  }
+  g.globalAlpha=1;g.globalCompositeOperation='source-over';
+
+  // 尘埃
+  g.globalCompositeOperation='lighter';
+  for(const d of dust){
+    d.y-=d.sp; if(d.y<140){d.y=FLOOR-4;d.x=M+Math.random()*(INNER);}
+    const tw=0.5+0.5*Math.sin(time*2+d.ph);
+    let near=0;
+    for(let i=0;i<DATA.length;i++){ if(d.x>=X[i]&&d.x<=X[i]+widths[i]){ near=1; break; } }
+    g.globalAlpha=(near?0.22:0.07)*tw*(active>=0?0.5:1);
+    g.fillStyle='rgba(190,255,244,1)';
+    g.beginPath();g.arc(d.x,d.y,d.r,0,6.283);g.fill();
+  }
+  g.globalAlpha=1;
+
+  // 排版
+  g.globalCompositeOperation='source-over';
+  g.textAlign='left';
+  g.font='500 9.5px "Helvetica Neue",system-ui,sans-serif';
+  g.fillStyle='rgba(150,225,212,0.55)';
+  g.fillText('REPO STRUCTURE',M,46);
+  g.font='600 13px "PingFang SC",system-ui,sans-serif';
+  g.fillStyle='rgba(225,250,245,0.86)';
+  g.fillText(D.repo,M,66);
+
+  const share=Math.round(DATA[0][1]/TOTAL*100);
+  const pulse=1+0.012*Math.sin(time*0.8);
+  g.save();
+  g.translate(M,208);
+  g.scale(pulse,pulse);
+  g.shadowColor='rgba(120,255,232,0.45)';g.shadowBlur=34;
+  g.font='300 132px "Songti SC","Source Han Serif SC",serif';
+  g.fillStyle='rgba(242,255,252,0.97)';
+  g.fillText(share+'%',0,0);
+  g.restore();
+  g.font='400 15px "PingFang SC",system-ui,sans-serif';
+  g.fillStyle='rgba(205,240,234,0.82)';
+  // 副标题就是 headline 去掉开头那个百分比（百分比已经用巨号单独喊话了）
+  g.fillText(D.headline.replace(/^\d+%\s*/,''),M,242);
+  g.font='400 11px "PingFang SC",system-ui,sans-serif';
+  g.fillStyle='rgba(150,200,194,0.42)';
+  g.fillText(D.sub.split(' · ').filter(x=>!x.includes('光的高度')).join(' · '),M,262);
+
+  // 段内标注：只标够宽的
+  g.textAlign='center';
+  for(let i=0;i<DATA.length;i++){
+    const w=widths[i]; if(w<38) continue;
+    const x=X[i]+w/2, h=hOf(DATA[i][1]);
+    const on=active===i;
+    g.font='400 '+(w>90?10.5:9.5)+'px "PingFang SC",system-ui,sans-serif';
+    g.fillStyle=on?'rgba(220,255,248,0.98)':'rgba(175,230,222,'+(w>90?0.55:0.38)+')';
+    g.fillText(DATA[i][0],x,FLOOR+22);
+  }
+
+  // 交互浮条
+  if(active>=0){
+    const d=DATA[active];
+    const bh=54, by=VH-72;
+    g.fillStyle='rgba(8,18,20,0.88)';
+    g.beginPath();g.roundRect(M-6,by,W-(M-6)*2,bh,10);g.fill();
+    g.strokeStyle='rgba(140,240,222,0.22)';g.lineWidth=1;g.stroke();
+    g.textAlign='left';
+    g.font='600 15px "PingFang SC",system-ui,sans-serif';
+    g.fillStyle='rgba(235,255,251,0.97)';
+    g.fillText(d[0],M+8,by+24);
+    g.font='400 11.5px "PingFang SC",system-ui,sans-serif';
+    g.fillStyle='rgba(160,215,208,0.72)';
+    g.fillText(d[2]+' 文件 · '+d[1].toLocaleString()+' 行 · 占 '+Math.round(d[1]/TOTAL*100)+'%',M+8,by+42);
+  } else {
+    g.textAlign='center';
+    g.font='400 10.5px "PingFang SC",system-ui,sans-serif';
+    g.fillStyle='rgba(140,195,190,0.32)';
+    g.fillText('按住光带看详情',W/2,VH-34);
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+function pick(x){
+  for(let i=0;i<DATA.length;i++){ if(x>=X[i]&&x<=X[i]+widths[i]) return i; }
+  return -1;
+}
+function touch(e){
+  const b=c.getBoundingClientRect();
+  const x=(e.touches?e.touches[0].clientX:e.clientX)-b.left;
+  px=(x/W-0.5)*2;
+  active=(e.touches||e.pointerType==='touch'||e.buttons)?pick(x):-1;
+}
+c.addEventListener('pointerdown',e=>{active=pick((e.clientX-c.getBoundingClientRect().left));});
+c.addEventListener('pointermove',e=>{ if(e.buttons||e.pointerType==='mouse'){ const x=e.clientX-c.getBoundingClientRect().left; px=(x/W-0.5)*2; if(e.pointerType==='mouse') active=pick(x);} });
+c.addEventListener('pointerup',()=>{ if(event.pointerType!=='mouse') active=-1; });
+c.addEventListener('pointerleave',()=>{active=-1;});
+
+`;
+
+export function buildStageHtml(spec, { profile = 'desktop', width = DESIGN.w, height = DESIGN.h } = {}) {
   const data = readStageData(spec);
   const payload = JSON.stringify(data);
+
+  // 移动端不是桌面图缩一缩。编码维度都换掉了：
+  // 桌面用高度 + 横向铺开，手机用宽度（铺满整屏，55% 就是屏幕一半）。
+  if (profile === 'mobile') {
+    return `<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#030507">
+<title>${esc(data.headline)}</title>
+<style>
+  html,body{margin:0;background:#030507;height:100%;overflow:hidden}
+  body{display:grid;place-items:center}
+  .stage{position:fixed;inset:0;display:grid;place-items:center}
+  canvas{display:block;touch-action:none}
+</style></head>
+<body>
+<div class="stage"><canvas id="c" role="img" aria-label="${esc(data.headline)}"></canvas></div>
+<script>${MOBILE_RUNTIME.replace('__DATA__', payload)}</script>
+</body></html>`;
+  }
+
   const runtime = RUNTIME.replace('__DATA__', payload);
 
   return `<!doctype html>
