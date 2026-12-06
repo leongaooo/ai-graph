@@ -28,10 +28,8 @@ uniform vec2  uRes;
 uniform vec2  uSize;
 uniform float uTime;
 uniform float uEnter;
-uniform int   uCount;
 uniform int   uActive;      // 选中的层序号，-1 表示没有
-uniform sampler2D uData;    // 第 0 行：柱 (x, w, yTop, yBottom)；第 1 行：层 (x, w, yBottom, h)
-uniform int   uLayerCount;
+__DATA__
 
 out vec4 outColor;
 
@@ -50,9 +48,8 @@ float density(vec2 p, float z){
   // 剖面比地景浅：层是薄的，透视衰减太狠会把后面几层直接吃掉
   float persp = 1.0 - 0.72 * z;
 
-  for (int i = 0; i < 32; i++) {
-    if (i >= uCount) break;
-    vec4  b  = texelFetch(uData, ivec2(i, 0), 0);
+  for (int i = 0; i < __NB__; i++) {
+    vec4  b  = BARS[i];
     float y0 = b.w;                          // 层底
     float h  = (y0 - b.z) * uEnter;          // 层底到柱顶
     float dy = y0 - p.y;                     // 从层底往上量
@@ -60,9 +57,8 @@ float density(vec2 p, float z){
 
     // 层序号不单独传：跟层体的底面比一下就知道这根柱归哪一层
     int lay = -1;
-    for (int j = 0; j < 8; j++) {
-      if (j >= uLayerCount) break;
-      if (abs(texelFetch(uData, ivec2(j, 1), 0).z - y0) < 1.0) { lay = j; break; }
+    for (int j = 0; j < __NL__; j++) {
+      if (abs(LAYERS[j].z - y0) < 1.0) { lay = j; break; }
     }
     // 亮度由柱宽推：宽的那根本来就占得多
     float bw = clamp(b.y / 150.0, 0.35, 1.0);
@@ -71,7 +67,7 @@ float density(vec2 p, float z){
     float dx = p.x - cx;
 
     // 亮芯跟柱宽走但封顶：整根宽柱全亮会糊成一堵墙，把层名和标题一起吃掉
-    float r     = clamp(b.y * 0.30, 12.0, 110.0) * (1.0 + 0.08 * z);
+    float r     = clamp(b.y * 0.30, 12.0, R_CAP) * (1.0 + 0.08 * z);
     float halfW = max(b.y * 0.5, 1.6);
 
     // 层底收边要软：光是从层底渗上来的，不是被切成一个方块
@@ -111,7 +107,7 @@ void main(){
     // 高频噪声在半分辨率下会放大成马赛克，屏幕上一"脏"就全废。
     float turb = 0.90 + 0.20 * (noise(p * 0.024 + vec2(0.0, -uTime * 0.30)) - 0.5);
     d *= turb;
-    float a = d * 0.050;
+    float a = d * A_GAIN;
     acc += a * T;
     T *= (1.0 - a);
     if (T < 0.02) break;
@@ -119,9 +115,8 @@ void main(){
 
   // 每层先有一块极淡的"体"。光柱只解释了层里谁重，没解释层本身有多大——
   // 少了这块底，层与层之间的空白就是纯黑，读者看不出"这是五层"。
-  for (int i = 0; i < 8; i++) {
-    if (i >= uLayerCount) break;
-    vec4 lb = texelFetch(uData, ivec2(i, 1), 0);
+  for (int i = 0; i < __NL__; i++) {
+    vec4 lb = LAYERS[i];
     float dy = lb.z - p.y;
     if (dy < -6.0 || dy > lb.w + 6.0) continue;
     float fy = smoothstep(-6.0, 2.0, dy) * (1.0 - smoothstep(lb.w - 6.0, lb.w + 6.0, dy));
@@ -136,18 +131,17 @@ void main(){
     float hotL = (uActive >= 0 && i == uActive) ? 2.2 : 1.0;
     // 贴着层底稍浓一点：层与层的界面本来就更实
     float floorSide = 1.0 + 0.9 * exp(-pow(dy / 7.0, 2.0));
-    acc += fy * fx * floorSide * 0.055 * uEnter * dimL * hotL;
+    acc += fy * fx * floorSide * BODY_K * uEnter * dimL * hotL;
   }
 
   // 层底渗光：每一层的底边不是一条线，是一片被照亮的地板。
   // 必须并进 acc 走同一条 tone map，叠在后面会超过 1 被硬截断成白边。
-  for (int i = 0; i < 32; i++) {
-    if (i >= uCount) break;
-    vec4  b  = texelFetch(uData, ivec2(i, 0), 0);
+  for (int i = 0; i < __NB__; i++) {
+    vec4  b  = BARS[i];
     float dy = b.w - p.y;
     float band = exp(-pow(dy / 17.0, 2.0));
     float cx = b.x + b.y * 0.5;
-    float dim = (uActive >= 0 && abs(texelFetch(uData, ivec2(uActive, 1), 0).z - b.w) > 1.0) ? 0.18 : 1.0;
+    float dim = (uActive >= 0 && abs(LAYERS[uActive].z - b.w) > 1.0) ? 0.18 : 1.0;
     float bw2 = clamp(b.y / 150.0, 0.35, 1.0);
     float spread = exp(-pow((p.x - cx) / min(b.y * 0.9, 46.0), 2.0));
     acc += band * spread * bw2 * 0.20 * uEnter * dim;
@@ -371,6 +365,7 @@ function layout() {
   const cv = document.getElementById('gl');
   cv.width = Math.max(1, Math.round(r.width * s * 0.62));
   cv.height = Math.max(1, Math.round(r.height * s * 0.62));
+  if (typeof buildProgram === 'function') buildProgram();
 }
 addEventListener('resize', () => { layout(); });
 
@@ -457,37 +452,63 @@ const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPr
 if (!gl) { document.getElementById('err').classList.add('on'); throw new Error('no webgl2'); }
 
 const vs = compile(gl.VERTEX_SHADER, VERT);
-const fs = compile(gl.FRAGMENT_SHADER, FRAG);
-const prog = gl.createProgram();
-gl.attachShader(prog, vs); gl.attachShader(prog, fs); gl.linkProgram(prog);
-if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
-gl.useProgram(prog);
+
+// 数据直接编进 shader 源码。
+// 为什么不用 uniform 数组 / 浮点纹理：两者在部分渲染器（尤其软件光栅化）上都会被
+// 静默裁掉，只剩第一个元素有值——表现就是"只有最底那层发光"。这里布局只在 resize
+// 时变，重编一次 program 的代价远小于一条查不出来的玄学 bug。
+function fragSource() {
+  const n = Math.min(32, bars.length);
+  const nl = Math.min(8, layerPos.length);
+  const f = v => (Math.round(v * 10) / 10).toFixed(1);
+  const bv = [];
+  for (let i = 0; i < n; i++) {
+    const b = bars[i];
+    bv.push('vec4(' + f(b.x) + ',' + f(b.w) + ',' + f(b.top - b.h) + ',' + f(b.top) + ')');
+  }
+  if (!bv.length) bv.push('vec4(0.0)');
+  const lv = [];
+  for (let i = 0; i < nl; i++) {
+    const p = layerPos[i];
+    lv.push('vec4(' + f(PX0) + ',' + f(PW * 0.96) + ',' + f(p.yBottom) + ',' + f(p.height) + ')');
+  }
+  if (!lv.length) lv.push('vec4(0.0)');
+  const decl =
+    'const int NB = ' + bv.length + '; ' +
+    'const float A_GAIN = ' + (wide ? '0.050' : '0.032') + '; ' +
+    'const float R_CAP = ' + (wide ? '110.0' : '76.0') + '; ' +
+    'const float BODY_K = ' + (wide ? '0.055' : '0.040') + '; ' +
+    'const int NL = ' + lv.length + '; ' +
+    'const vec4 BARS[' + bv.length + '] = vec4[' + bv.length + '](' + bv.join(',') + '); ' +
+    'const vec4 LAYERS[' + lv.length + '] = vec4[' + lv.length + '](' + lv.join(',') + ');';
+  return FRAG
+    .replace('__DATA__', decl)
+    .replace(/__NB__/g, String(bv.length))
+    .replace(/__NL__/g, String(lv.length));
+}
+
+let prog = null, U = {}, aPos = -1, fragKey = '';
+function buildProgram() {
+  const src = fragSource();
+  if (src === fragKey) return;
+  fragKey = src;
+  const fs = compile(gl.FRAGMENT_SHADER, src);
+  const np = gl.createProgram();
+  gl.attachShader(np, vs); gl.attachShader(np, fs); gl.linkProgram(np);
+  if (!gl.getProgramParameter(np, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(np));
+  if (prog) gl.deleteProgram(prog);
+  prog = np;
+  gl.useProgram(prog);
+  aPos = gl.getAttribLocation(prog, 'aPos');
+  gl.enableVertexAttribArray(aPos);
+  gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+  U = {};
+  for (const n of ['uRes', 'uSize', 'uTime', 'uEnter', 'uActive']) U[n] = gl.getUniformLocation(prog, n);
+}
 
 const buf = gl.createBuffer();
 gl.bindBuffer(gl.ARRAY_BUFFER, buf);
 gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-const aPos = gl.getAttribLocation(prog, 'aPos');
-gl.enableVertexAttribArray(aPos);
-gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
-
-const U = {};
-for (const n of ['uRes', 'uSize', 'uTime', 'uEnter', 'uCount', 'uActive', 'uData', 'uLayerCount']) {
-  U[n] = gl.getUniformLocation(prog, n);
-}
-
-// 32 列 × 2 行：第 0 行放柱子，第 1 行放层。RGBA32F，texelFetch 精确取整，
-// 不用线性过滤，也不会被 uniform 数组的裁剪问题波及。
-const TEX_W = 32;
-const texData = new Float32Array(TEX_W * 2 * 4);
-const tex = gl.createTexture();
-gl.bindTexture(gl.TEXTURE_2D, tex);
-gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, TEX_W, 2, 0, gl.RGBA, gl.FLOAT, texData);
-gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-// 数组 uniform 必须取 [0] 的位置，只写数组名会静默返回 null
-U.uLayerCount = gl.getUniformLocation(prog, 'uLayerCount');
 
 let active = -1, t0 = performance.now();
 
@@ -496,43 +517,18 @@ function frame(now) {
   const e = Math.min(1, (now - t0) / 1300);
   const enter = e * e * (3 - 2 * e);
 
-  const n = Math.min(32, bars.length);
-  for (let i = 0; i < 32; i++) {
-    if (i < n) {
-      const b = bars[i];
-      texData[i * 4] = b.x;
-      texData[i * 4 + 1] = b.w;
-      texData[i * 4 + 2] = b.top - b.h;
-      texData[i * 4 + 3] = b.top;
-    } else {
-      texData[i * 4 + 1] = 0;
-    }
-    const p = layerPos[i];
-    const base = TEX_W * 4 + i * 4;
-    texData[base] = p ? PX0 : 0;
-    texData[base + 1] = p ? PW * 0.96 : 0;
-    texData[base + 2] = p ? p.yBottom : 0;
-    texData[base + 3] = p ? p.height : 0;
-  }
-  gl.bindTexture(gl.TEXTURE_2D, tex);
-  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, TEX_W, 2, gl.RGBA, gl.FLOAT, texData);
-
+  gl.viewport(0, 0, canvas.width, canvas.height);
   gl.uniform2f(U.uRes, canvas.width, canvas.height);
   gl.uniform2f(U.uSize, VW, VH);
   gl.uniform1f(U.uTime, t);
   gl.uniform1f(U.uEnter, enter);
-  gl.uniform1i(U.uCount, n);
 
-  gl.uniform1i(U.uLayerCount, Math.min(8, layerPos.length));
   gl.uniform1i(U.uActive, active);
-  gl.activeTexture(gl.TEXTURE0);
-  gl.bindTexture(gl.TEXTURE_2D, tex);
-  gl.uniform1i(U.uData, 0);
 
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   requestAnimationFrame(frame);
 }
-layout();
+layout(); buildProgram();
 requestAnimationFrame(frame);
 
 // ---------- 交互：指哪一层，其余退场 ----------
@@ -573,7 +569,7 @@ function compile(type, src) {
   const s = gl.createShader(type);
   gl.shaderSource(s, src);
   gl.compileShader(s);
-  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) { window.__err = gl.getShaderInfoLog(s); throw new Error(window.__err); }
   return s;
 }
 </script>
