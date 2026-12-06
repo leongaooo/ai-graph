@@ -180,13 +180,35 @@ export function buildStageSectionHtml(spec, options = {}) {
 
 // 与 stage.mjs / stage-gl.mjs 同一套数据契约：只换分组方式，不另算一套数
 export function readStageData(spec) {
+  // 源码定位表：每个实体挂着自己的 locator（在 repomap.json 里的行号区间与摘录）。
+  // 剖面上点开一个模块时要能把"这句话从哪来的"直接摆出来，不然就只剩一张好看的图。
+  const locById = new Map();
+  for (const src of spec.sources ?? []) {
+    for (const loc of src.locators ?? []) {
+      locById.set(loc.id, {
+        uri: src.uri ?? '',
+        title: src.title ?? '',
+        lineStart: loc.lineStart,
+        lineEnd: loc.lineEnd,
+        excerpt: loc.excerpt ?? '',
+      });
+    }
+  }
+  const rels = spec.semantic?.relations ?? [];
+  const labelOf = new Map((spec.semantic?.entities ?? []).map((e) => [e.id, e.label]));
+
   const entities = (spec.semantic?.entities ?? [])
     .filter((item) => Number.isFinite(item.lineCount) && item.lineCount > 0)
     .map((item) => ({
+      id: item.id,
       label: item.label,
       lines: item.lineCount,
       files: item.fileCount ?? 0,
       layer: item.layer || 'other',
+      summary: item.summary ?? '',
+      loc: (item.sourceRefs ?? []).map((r) => locById.get(r)).find(Boolean) ?? null,
+      out: rels.filter((r) => r.from === item.id).map((r) => ({ label: labelOf.get(r.to) ?? r.to, kind: r.label ?? '' })),
+      inn: rels.filter((r) => r.to === item.id).map((r) => ({ label: labelOf.get(r.from) ?? r.from, kind: r.label ?? '' })),
     }))
     .sort((a, b) => b.lines - a.lines);
 
@@ -300,6 +322,12 @@ function html(data, { width = 1180 } = {}) {
   .sheet.show{opacity:1;transform:none}
   .sheet b{display:block;font-size:15px;font-weight:600;color:rgba(235,255,251,.97)}
   .sheet span{display:block;margin-top:4px;font-size:11.5px;color:rgba(156,212,216,.72);line-height:1.55}
+  .sheet em{font-style:normal;display:inline-block;color:rgba(200,246,242,.86);
+    padding:1px 0 1px 9px;border-left:2px solid rgba(110,236,216,.30)}
+  .sheet code{display:inline-block;margin:2px 0 3px;padding:2px 7px;border-radius:4px;
+    background:rgba(120,240,220,.09);border:1px solid rgba(120,240,220,.14);
+    color:rgba(178,252,240,.88);font-size:10.5px;font-family:ui-monospace,Menlo,monospace}
+  .sheet small{color:rgba(146,196,200,.42);font-size:10px}
   .col.wide .sheet{left:auto;right:calc(4% + 6px);width:34%;bottom:8%}
   .err{position:absolute;inset:0;display:none;place-items:center;text-align:center;color:#cfe}
   .err.on{display:grid}
@@ -428,6 +456,10 @@ function computeBands() {
         lines: m.lines,
         files: m.files,
         share: m.lines / inner,
+        summary: m.summary || '',
+        loc: m.loc || null,
+        out: m.out || [],
+        inn: m.inn || [],
       });
       acc += w;
       if (acc > PW) break;
@@ -501,7 +533,7 @@ function rr(x, y, w, h, rad) {
   ctx.closePath();
 }
 
-let active = -1, t0 = performance.now();
+let active = -1, sel = null, t0 = performance.now();
 
 function draw(now) {
   const t = (now - t0) / 1000;
@@ -515,6 +547,19 @@ function draw(now) {
   const total = D.layers.reduce(function (s, x) { return s + x.lines; }, 0) || 1;
   const X0 = PX0, WW = PW * 0.96;
 
+  if (!D.layers.length) {
+    ctx.fillStyle = 'rgba(150,206,210,0.55)';
+    ctx.font = '400 13px "PingFang SC",system-ui,sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('这个仓库里没有可画的模块', VW * 0.5, VH * 0.58);
+    ctx.font = '400 11px "PingFang SC",system-ui,sans-serif';
+    ctx.fillStyle = 'rgba(150,206,210,0.35)';
+    ctx.fillText('索引可能没跑完，或者仓库里只有空文件', VW * 0.5, VH * 0.58 + 22);
+    ctx.textAlign = 'left';
+    requestAnimationFrame(draw);
+    return;
+  }
+
   D.layers.forEach(function (L, i) {
     const p = layerPos[i];
     if (!p) return;
@@ -523,8 +568,9 @@ function draw(now) {
     if (lt <= 0) return;
     const eased = lt * lt * (3 - 2 * lt);
 
-    const on = active === i;
-    const dim = (active >= 0 && !on) ? 0.20 : 1.0;
+    // 选中某个模块时，等同于把那一层点亮，其余层退到后面
+    const on = active === i || (sel !== null && sel.lay === i);
+    const dim = ((active >= 0 || sel !== null) && !on) ? 0.20 : 1.0;
     const yb = p.yBottom;
     const hh = Math.max(2, p.height * eased);
     const cy = yb - hh;
@@ -581,14 +627,25 @@ function draw(now) {
         g.addColorStop(0, 'rgba(' + Math.round(22 + 34 * st) + ',' + Math.round(96 + 92 * st) + ',' + Math.round(86 + 66 * st) + ',' + (0.58 * st + 0.10).toFixed(3) + ')');
         g.addColorStop(0.46, 'rgba(' + Math.round(16 + 16 * st) + ',' + Math.round(70 + 46 * st) + ',' + Math.round(64 + 34 * st) + ',' + (0.42 * st + 0.07).toFixed(3) + ')');
         g.addColorStop(1, 'rgba(8,38,36,' + (0.24 * st + 0.05).toFixed(3) + ')');
+        // 命中测试要用绘制时的真实矩形，不能用 b.w / b.h——
+        // 那两个是布局阶段的值，格子在画的时候是撑满层高的。
+        b.rx = ax; b.ry = cy + pad; b.rw = bw; b.rh = bh;
+        const isSel = sel && sel.lay === i && sel.label === b.label;
+        b.sel = !!isSel;
+
         rr(ax, cy + pad, bw, bh, 2.5);
         ctx.fillStyle = g;
         ctx.fill();
+        if (isSel) {
+          ctx.fillStyle = 'rgba(190,255,244,0.16)';
+          rr(ax, cy + pad, bw, bh, 2.5);
+          ctx.fill();
+        }
 
         if (bw >= 8) {
           ctx.lineWidth = 1;
-          ctx.strokeStyle = on
-            ? 'rgba(196,255,246,' + (0.34 + 0.20 * st).toFixed(3) + ')'
+          ctx.strokeStyle = (on || b.sel)
+            ? 'rgba(' + (b.sel ? '236,255,252' : '196,255,246') + ',' + (b.sel ? 0.92 : (0.34 + 0.20 * st)).toFixed(3) + ')'
             : 'rgba(122,232,216,' + (0.16 + 0.16 * st).toFixed(3) + ')';
           rr(ax + 0.5, cy + pad + 0.5, bw - 1, bh - 1, 2.5);
           ctx.stroke();
@@ -659,6 +716,7 @@ function pick(y) {
 function focus(i) {
   if (i === active) return;
   active = i;
+  if (i >= 0) sel = null;
   labels.forEach(function (el, k) { el.classList.toggle('on', k === i); });
   if (i >= 0) {
     const l = D.layers[i];
@@ -674,9 +732,57 @@ function focus(i) {
     tip.classList.remove('hide');
   }
 }
-canvas.addEventListener('pointermove', function (e) { focus(pick(e.offsetY)); });
-canvas.addEventListener('pointerdown', function (e) { focus(pick(e.offsetY)); });
-canvas.addEventListener('pointerleave', function () { focus(-1); });
+// 命中测试：先看落点是不是某一格，不是再退回"整层"
+function pickBar(x, y) {
+  for (let k = 0; k < bars.length; k++) {
+    const b = bars[k];
+    if (b.rw == null) continue;
+    if (x >= b.rx && x <= b.rx + b.rw && y >= b.ry && y <= b.ry + b.rh) return b;
+  }
+  return null;
+}
+
+// 点开一格：把这一格是什么、多大、从哪来、连着谁，一次说清。
+// 这是"能点开核对的答案"在这张图上的落点——只有形状、没有出处，就还是装饰。
+function showModule(b) {
+  const L = D.layers[b.lay];
+  sheet.querySelector('b').textContent = b.label + ' · ' + L.name + ' 层';
+  const rows = [];
+  rows.push(esc(b.files + ' 文件 · ' + b.lines.toLocaleString() + ' 行 · 占本层 ' + Math.round(b.share * 100) + '%'));
+  if (b.summary) rows.push('<em>' + esc(b.summary) + '</em>');
+  if (b.loc) {
+    rows.push('源码 ' + esc(b.loc.uri) + ' 第 ' + b.loc.lineStart + '–' + b.loc.lineEnd + ' 行');
+    if (b.loc.excerpt) rows.push('<code>' + esc(b.loc.excerpt) + '</code>');
+  }
+  if (b.out && b.out.length) rows.push('依赖　' + esc(b.out.map(function (x) { return x.label; }).join('、')));
+  if (b.inn && b.inn.length) rows.push('被依赖　' + esc(b.inn.map(function (x) { return x.label; }).join('、')));
+  rows.push('<small>再点一次取消</small>');
+  sheet.querySelector('span').innerHTML = rows.join('<br>');
+  sheet.classList.add('show');
+  tip.classList.add('hide');
+}
+
+function selectBar(b) {
+  const same = sel && sel.lay === b.lay && sel.label === b.label;
+  sel = same ? null : b;
+  if (sel) { showModule(sel); return; }
+  sheet.classList.remove('show');
+  tip.classList.remove('hide');
+  if (active >= 0) focus(active);
+}
+
+canvas.addEventListener('pointermove', function (e) {
+  if (e.pointerType === 'mouse' && !sel) focus(pick(e.offsetY));
+  const b = pickBar(e.offsetX, e.offsetY);
+  canvas.style.cursor = b ? 'pointer' : 'default';
+});
+canvas.addEventListener('pointerdown', function (e) {
+  const b = pickBar(e.offsetX, e.offsetY);
+  if (b) { selectBar(b); return; }
+  sel = null;
+  focus(pick(e.offsetY));
+});
+canvas.addEventListener('pointerleave', function () { if (!sel) focus(-1); });
 
 window.__dbg = function () { return { PX0: PX0, PW: PW, PY0: PY0, PH: PH, VW: VW, VH: VH, layerPos: layerPos, n: bars.length, bars: bars.slice(0, 12) }; };
 window.__stageEnter = function (v) { t0 = performance.now() - v * 1400; };
