@@ -16,17 +16,10 @@ const num = value => Number(value.toFixed(2));
 
 const MARGIN = { left: 40, right: 40, top: 28 };
 
-// 图形打开时条依次长出来。这不是装饰：它把"从大到小"的阅读顺序演了一遍，
-// 读者不需要先知道自己该看哪儿。尊重 reduced-motion。
-const MOTION = `
-.grow{transform-box:fill-box;transform-origin:0% 50%;animation:grow .62s cubic-bezier(.22,.9,.24,1) both}
-@keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
-.draw{stroke-dasharray:1;stroke-dashoffset:1;animation:trace var(--dur,.9s) cubic-bezier(.3,.85,.35,1) var(--delay,0s) both}
-@keyframes trace{to{stroke-dashoffset:0}}
-.fade{opacity:0;animation:fade .26s ease-out var(--delay,0s) both}
-@keyframes fade{to{opacity:1}}
-@media (prefers-reduced-motion:reduce){.grow,.draw,.fade{animation:none;opacity:1;stroke-dashoffset:0}}
-`;
+// 动效不放进来。教训：CSS 动画在无头渲染、邮件预览、部分导出管线里不推进，
+// 带 fill-mode 的元素会永久停在初始帧——条直接空白。静态 SVG 的第一职责是"任何地方都完整"，
+// "演出来"交给宿主产品（码探浮层自己做淡入）。
+const MOTION = '';
 const HEADER_H = 92;
 const BAND_GAP = 14;
 const CARD_H = 74;
@@ -124,9 +117,9 @@ function renderDesktop(art, outDir, semanticReport) {
   // 实线路径用 pathLength=1 归一化长度，入场时可以从头描到尾；
   // 虚线状态本身要占 stroke-dasharray，就不给它做描边动画。
   const emitPath = (d, { color, lineWidth = 1.2, dash = '', dataRef, status, role, opacity = 1, motion = null }) => {
-    const trace = motion !== null && !dash
-      ? ` pathLength="1" class="draw" style="--delay:${num(motion)}s"`
-      : '';
+    // 弧线不做入场动画：dash/opacity 两种做法在部分渲染环境里会把线吞掉，
+    // 一张结构图宁可少一个动效，也不能少一条依赖。
+    const trace = '';
     draw.emit(
       `<path d="${d}" fill="none" stroke="${color}" stroke-width="${lineWidth}" stroke-linecap="round" stroke-linejoin="miter"${dash ? ` stroke-dasharray="${dash}"` : ''}${opacity === 1 ? '' : ` opacity="${opacity}"`}${trace}${dataRef ? ` data-ref="${esc(dataRef)}"` : ''}${status ? ` data-status="${esc(status)}"` : ''}${role ? ` data-role="${esc(role)}"` : ''}/>`
     );
@@ -144,6 +137,16 @@ function renderDesktop(art, outDir, semanticReport) {
   const MAX_H = BASE_Y - TOP_Y - 4;
   const scale = value => Math.pow(Math.max(0, value) / maxLines, 0.5); // √ 压缩，否则除最大模块外全部塌成一条线
   const scaleY = value => num(BASE_Y - Math.max(10, scale(value) * MAX_H));
+
+  // ── 用明度分级，而不是给所有柱子同一块灰。
+  // 同一块灰是 Excel 语言：十一根柱子长得一样重，读者得逐根读数字才知道谁重要。
+  // 按体量分五档明度，最大的那根近乎实心墨，视线第一眼就会被它抓住——
+  // 明度在这里既是层次也是信息（冗余编码，不让任何一根柱子独自承担读数）。
+  const WEIGHT = [0.86, 0.4, 0.24, 0.15, 0.09];
+  const weightOf = lines => {
+    const ratio = lines / maxLines;
+    return WEIGHT[ratio >= 0.5 ? 0 : ratio >= 0.2 ? 1 : ratio >= 0.08 ? 2 : ratio >= 0.02 ? 3 : 4];
+  };
 
   draw.layer('paper');
   draw.emit(stock.base);
@@ -225,11 +228,13 @@ function renderDesktop(art, outDir, semanticReport) {
       // 柱体：极淡实心（5.5% 墨）+ 一条 2.6px 顶边 + 上方 0.7px 叠印细线。
       // 重心全压在顶边这条"地平线"上，柱身只提供体量，不抢线条。
       draw.layer('subject');
-      draw.emit(`<rect x="${x}" y="${y}" width="${BAR_W}" height="${h}" fill="${palette.ink}" opacity="0.085" data-ref="${esc(item.id)}" data-status="${esc(status)}" data-role="node"/>`);
+      draw.emit(`<rect x="${x}" y="${y}" width="${BAR_W}" height="${h}" fill="${palette.ink}" opacity="${weightOf(item.lines)}" data-ref="${esc(item.id)}" data-status="${esc(status)}" data-role="node"/>`);
       // 顶边带两个下垂的"帽"，比一条平线更像建筑轮廓，也顺手封住左右转角。
       // 注意：unknown 说的是"依赖没抽到"，不是"体量不准"，所以不能把整根柱子打成虚线——
       // 那会让人以为数据不可靠。未知只在柱顶留一个小空心方块表示。
-      draw.emit(`<path d="M${x} ${num(y + 7)}V${y}H${num(x + BAR_W)}V${num(y + 7)}" fill="none" stroke="${palette.ink}" stroke-width="2.6" stroke-linejoin="miter"/>`);
+      // 实心墨柱上，帽要反白才看得见——深色柱顶压一道白线，轮廓才立得住
+      const capFill = weightOf(item.lines) > 0.5 ? palette.paper : palette.ink;
+      draw.emit(`<path d="M${x} ${num(y + 7)}V${y}H${num(x + BAR_W)}V${num(y + 7)}" fill="none" stroke="${capFill}" stroke-width="2.6" stroke-linejoin="miter"/>`);
       if (isUnknown) {
         draw.emit(`<rect x="${num(x + BAR_W - 9)}" y="${num(BASE_Y - 9)}" width="5" height="5" fill="none" stroke="${palette.amber}" stroke-width="1.1"/>`);
       }
@@ -242,7 +247,9 @@ function renderDesktop(art, outDir, semanticReport) {
       const share = Math.round((item.lines / totalLines) * 100);
       const reading = fmt(item.lines);
       if (h >= 36) {
-        typeBlock(draw, reading, { x: num(x + 7), y: num(y + 14), width: num(BAR_W - 8), size: 8, kind: 'sans', fill: palette.tone, maxChars: 12 });
+        // 实心墨柱上的读数必须反白，否则就是黑底黑字
+        const onInk = weightOf(item.lines) > 0.5;
+        typeBlock(draw, reading, { x: num(x + 7), y: num(y + 14), width: num(BAR_W - 8), size: 8, kind: 'sans', fill: onInk ? palette.paper : palette.tone, maxChars: 12 });
       } else {
         typeBlock(draw, reading, { x: num(x + 1), y: num(y - 5), width: num(BAR_W + 8), size: 8, kind: 'sans', fill: palette.mist, maxChars: 12 });
       }
@@ -300,7 +307,7 @@ function renderDesktop(art, outDir, semanticReport) {
     draw.layer('prop');
     emitPath(`M${fromX} ${fromY}Q${cx} ${cy} ${toX} ${toY}`, { color, lineWidth: 1.5, dash, dataRef: edge.id, status, role: 'edge', motion: 0.55 + index * 0.32 });
     // 起点落一个实心小点，箭头落在终点：一眼分清谁依赖谁
-    draw.emit(`<circle class="fade" style="--delay:${num(0.5 + index * 0.32)}s" cx="${fromX}" cy="${fromY}" r="2.6" fill="${color}"/>`);
+    draw.emit(`<circle cx="${fromX}" cy="${fromY}" r="2.6" fill="${color}"/>`);
 
     const tx = toX - cx;
     const ty = toY - cy;
@@ -312,7 +319,7 @@ function renderDesktop(art, outDir, semanticReport) {
     const back = 7;
     const half = 3.4;
     draw.emit(
-      `<path class="fade" style="--delay:${num(1.32 + index * 0.32)}s" d="M${toX} ${toY}L${num(toX - ux * back + px * half)} ${num(toY - uy * back + py * half)}L${num(toX - ux * back - px * half)} ${num(toY - uy * back - py * half)}Z" fill="${color}" data-ref="${esc(edge.id)}" data-status="${esc(status)}" data-role="arrowhead"/>`
+      `<path d="M${toX} ${toY}L${num(toX - ux * back + px * half)} ${num(toY - uy * back + py * half)}L${num(toX - ux * back - px * half)} ${num(toY - uy * back - py * half)}Z" fill="${color}" data-ref="${esc(edge.id)}" data-status="${esc(status)}" data-role="arrowhead"/>`
     );
 
     const left = Math.min(fromX, toX);
@@ -363,9 +370,7 @@ function renderDesktop(art, outDir, semanticReport) {
   <title id="scene-title">${esc(repoTitle)}</title>
   <desc id="scene-desc">${esc(art.intent?.text ?? '')}</desc>
   <defs>${stock.defs}</defs>
-  <style>${MOTION}</style>
-  <style>${MOTION}</style>
-${layers.map(layer => `  <g id="${layer}">\n${format(draw.groups[layer])}\n  </g>`).join('\n')}
+    ${layers.map(layer => `  <g id="${layer}">\n${format(draw.groups[layer])}\n  </g>`).join('\n')}
 </svg>\n`;
 
   const scene = {
@@ -423,6 +428,11 @@ function renderMobile(art, outDir, semanticReport) {
   const totalFiles = rows.reduce((sum, row) => sum + row.files, 0);
   const maxLines = Math.max(1, ...rows.map(row => row.lines));
   const shareOf = row => row.lines / totalLines;
+  // 和桌面同一套明度语汇：越大的模块越实。移动端整体压一档，免得实心条太重压住字。
+  const weightOf = lines => {
+    const ratio = lines / Math.max(1, ...rows.map(row => row.lines));
+    return [0.78, 0.38, 0.24, 0.15, 0.1][ratio >= 0.5 ? 0 : ratio >= 0.2 ? 1 : ratio >= 0.08 ? 2 : ratio >= 0.02 ? 3 : 4];
+  };
   const pct = value => Math.round(value * 100);
   const ranked = [...rows].sort((a, b) => b.lines - a.lines);
   const top = ranked[0];
@@ -469,7 +479,7 @@ function renderMobile(art, outDir, semanticReport) {
   for (const row of segments) {
     const w = Math.max(2.2, shareOf(row) * inner);
     const emphasize = row.id === top.id;
-    draw.emit(`<rect class="grow" style="animation-delay:${num(0.05 * segments.indexOf(row))}s" x="${num(cursor)}" y="${bandY}" width="${num(Math.max(1, w - 1.4))}" height="${bandH}" fill="${palette.ink}" opacity="${emphasize ? 0.88 : row.rest ? 0.1 : 0.22}" data-ref="${esc(row.id)}" data-status="${row.rest ? 'inferred' : esc(scopeStatus(art, row.id))}" data-role="node"/>`);
+    draw.emit(`<rect x="${num(cursor)}" y="${bandY}" width="${num(Math.max(1, w - 1.4))}" height="${bandH}" fill="${palette.ink}" opacity="${emphasize ? 0.88 : row.rest ? 0.1 : 0.22}" data-ref="${esc(row.id)}" data-status="${row.rest ? 'inferred' : esc(scopeStatus(art, row.id))}" data-role="node"/>`);
     if (w > 40) {
       draw.layer('type');
       typeBlock(draw, row.label, { x: num(cursor + 5), y: bandY + 17, width: num(w - 8), size: 7.5, kind: 'mono', fill: emphasize ? palette.paper : palette.tone, maxChars: 10 });
@@ -526,7 +536,7 @@ function renderMobile(art, outDir, semanticReport) {
       typeBlock(draw, lineLabel, { x: width - M - advance(lineLabel, valueSize), y: nameY, width: 96, size: valueSize, kind: 'sans', fill: palette.tone, maxChars: 14 });
 
       draw.layer('subject');
-      draw.emit(`<rect class="grow" style="animation-delay:${num(0.28 + rowIndex * 0.055)}s" x="${M}" y="${num(nameY + 7)}" width="${num(barW)}" height="${tier.bar}" fill="${palette.ink}" opacity="0.32" data-ref="${esc(nodeId)}" data-status="${esc(scopeStatus(art, nodeId))}" data-role="node"/>`);
+      draw.emit(`<rect x="${M}" y="${num(nameY + 7)}" width="${num(barW)}" height="${tier.bar}" fill="${palette.ink}" opacity="${weightOf(row.lines)}" data-ref="${esc(nodeId)}" data-status="${esc(scopeStatus(art, nodeId))}" data-role="node"/>`);
 
       draw.layer('type');
       typeBlock(draw, `${row.files} 文件 · ${share < 0.005 ? `<1` : pct(share)}%`, { x: M, y: num(nameY + tier.bar + 20), width: inner, size: Math.max(7.5, tier.size * 0.56), kind: 'sans', fill: palette.mist, maxChars: 22 });
@@ -594,8 +604,7 @@ function renderMobile(art, outDir, semanticReport) {
   <title id="mobile-scene-title">${esc(repoTitle)} · ${top.label} 占全仓 ${topShare}% 的行数</title>
   <desc id="mobile-scene-desc">${esc(art.intent?.text ?? '')}</desc>
   <defs>${stock.defs}</defs>
-  <style>${MOTION}</style>
-${layers.map(layer => `  <g id="${layer}">\n${format(draw.groups[layer])}\n  </g>`).join('\n')}
+  ${layers.map(layer => `  <g id="${layer}">\n${format(draw.groups[layer])}\n  </g>`).join('\n')}
 </svg>\n`;
 
   const maxContentY = Math.max(...draw.text.map(item => item.box[3]), ...scope.elements.map(item => item.bbox[3]));
