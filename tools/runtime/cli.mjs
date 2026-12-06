@@ -8,7 +8,7 @@ const usage = `用法：
   node tools/runtime/cli.mjs validate <spec.json>
   node tools/runtime/cli.mjs compile <spec.json> [outDir] [both|desktop|mobile]
   node tools/runtime/cli.mjs query <spec.json> <scene.json> <type> [ref|id|text]
-  node tools/runtime/cli.mjs stage <spec.json> <out.html> [desktop|mobile]
+  node tools/runtime/cli.mjs stage <spec.json> <out.html> [desktop|mobile|gl]
 `;
 
 if (!command || command === '--help' || command === '-h') {
@@ -30,8 +30,13 @@ if (command === 'stage') {
   const data = readStageData(spec);
   const target = resolve(outPath);
   mkdirSync(dirname(target), { recursive: true });
-  const profile = args[2] === 'mobile' ? 'mobile' : 'desktop';
-  writeFileSync(target, buildStageHtml(spec, { profile }));
+  const profile = ['mobile', 'gl'].includes(args[2]) ? args[2] : 'desktop';
+  if (profile === 'gl') {
+    const { buildStageGlHtml } = await import('../lib/stage-gl.mjs');
+    writeFileSync(target, buildStageGlHtml(spec));
+  } else {
+    writeFileSync(target, buildStageHtml(spec, { profile }));
+  }
   console.log(JSON.stringify({ ok: true, out: target, profile, headline: data.headline, bars: data.bars.length }, null, 2));
   process.exit(0);
 }
