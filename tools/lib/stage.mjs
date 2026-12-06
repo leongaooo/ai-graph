@@ -30,7 +30,17 @@ export function readStageData(spec) {
     }))
     .sort((a, b) => b.lines - a.lines);
 
-  if (!entities.length) throw new Error('stage：spec 里没有可用的 lineCount 实体');
+  // 空仓库不是错误，是一种状态：没有可画的东西，也要好好画"没有"。
+  if (!entities.length) {
+    return {
+      bars: [],
+      headline: '这个仓库里没有可画的模块',
+      repo: spec.copy?.repo ?? spec.copy?.title ?? spec.id ?? '',
+      kicker: 'REPO STRUCTURE',
+      sub: '可能太小，或者只有文档',
+      empty: true
+    };
+  }
 
   const total = entities.reduce((sum, item) => sum + item.lines, 0);
   const top = entities[0];
@@ -217,7 +227,8 @@ requestAnimationFrame(frame);
 
 const MOBILE_RUNTIME = String.raw`
 
-window.onerror=(m,s,l)=>{document.getElementById('err').textContent=m+'@'+l;};
+// 渲染炸了不要白屏：留下一束熄灭的光和一句人话
+window.onerror=()=>{window.__err=1;};
 const D=__DATA__;
 const DATA=D.bars.map(b=>[b.label,b.lines,b.files]);
 // 画布逻辑宽度锁 390（宽度编码要精确铺满），高度 = 实际可见高度。
@@ -225,7 +236,7 @@ const DATA=D.bars.map(b=>[b.label,b.lines,b.files]);
 const W=390;
 let VH=844, FLOOR=694, MAXH=372;
 const TOTAL=DATA.reduce((s,d)=>s+d[1],0);
-const SQ=Math.sqrt(DATA[0][1]), hOf=v=>Math.pow(v,0.5)/SQ*MAXH;
+const SQ=Math.sqrt(DATA.length?DATA[0][1]:1), hOf=v=>Math.pow(v,0.5)/SQ*MAXH;
 function layout(vh){
   VH=vh;
   FLOOR=vh-150;
@@ -236,16 +247,23 @@ const DPR=Math.min(2,devicePixelRatio||1);
 // 铺满容器（cover）：宽高比不一致时裁掉上下多余的留白，绝不出现黑边。
 // 构图顶端和底部本来就是空的，裁掉不吃信息。
 function fit(){
-  const s=innerWidth/W;
+  // 手机按 390 宽铺满；宽容器里最多放到 430 宽，不无限放大成一堵墙
+  const s=Math.min(innerWidth,430)/W;
   c.width=Math.round(innerWidth*DPR);c.height=Math.round(innerHeight*DPR);
   c.style.width=innerWidth+'px';c.style.height=innerHeight+'px';
-  g.setTransform(DPR*s,0,0,DPR*s,0,0);
+  // 画布满屏，内容居中在 390 逻辑宽里——宽屏两侧靠背景自然衰减收边，不留硬边
+  const ox=(innerWidth-W*s)/2;
+  g.setTransform(DPR*s,0,0,DPR*s,DPR*ox,0);
   layout(innerHeight/s);
 }
 addEventListener('resize',()=>{fit();});
 fit();
 const BG='#030507';
 let t0=performance.now(), active=-1, px=0;
+// 生命形态：ok / empty / error，外加一个入场进度。
+// 加载态不画转圈——光从地面慢慢长起来，"还没长完"本身就是加载。
+let mode=DATA.length?'ok':'empty', ENTER=0;
+const ease=x=>x*x*(3-2*x); // smoothstep：中段更有存在感，不像 easeOut 一眨眼就到位
 
 // 宽度按占比分配，最小 4px，剩下的按比例重分
 const M=18, INNER=W-M*2;
@@ -291,7 +309,10 @@ const dust=[];for(let i=0;i<46;i++)dust.push({x:Math.random()*W,y:FLOOR-Math.ran
 
 function seg(i,time){
   const d=DATA[i], w=widths[i], x=X[i];
-  const h=hOf(d[1]), top=FLOOR-h, main=i===0;
+  // 入场：每段错开从地面长出来，越长越亮
+  const grow=ease(Math.max(0,Math.min(1,(ENTER-i*0.05)/0.86)));
+  if(grow<=0.002) return;
+  const h=Math.max(0.01,hOf(d[1])*grow), top=FLOOR-h, main=i===0;
   const on=active===i, any=active>=0;
   const dim=any&&!on?0.20:1;
   const br=0.92+0.08*Math.sin(time*0.55-i*0.5);
@@ -301,7 +322,7 @@ function seg(i,time){
   g.globalCompositeOperation='lighter';
   // 底层光晕：让整段有依托
   const halo=[1.5,main?0.10:0.035+0.03*Math.min(1,shares[i]*9)];
-  g.globalAlpha=dim*br*halo[1]*boost;
+  g.globalAlpha=dim*br*halo[1]*boost*grow;
   g.drawImage(SP.deep,cx-ww*halo[0]/2,top,ww*halo[0],h);
   // 细光束：条数 = 文件数（压缩后的），段内亮中间、暗两侧
   // 束数随文件数增长，但压得很低：3 条以内为主，避免变条形码
@@ -312,7 +333,7 @@ function seg(i,time){
     const bx=cx+(u-0.5)*ww*0.62;
     const bw=Math.max(ww*0.30,10)*(n===1?1:0.85);
     const ph=Math.sin(time*0.7-i*0.7-k*1.9)*0.5+0.5;
-    const al=(main?0.34:0.15+0.10*Math.min(1,shares[i]*9))*prof*(0.80+0.20*ph)*dim*br*boost;
+    const al=(main?0.34:0.15+0.10*Math.min(1,shares[i]*9))*prof*(0.80+0.20*ph)*dim*br*boost*grow;
     g.globalAlpha=al;
     g.drawImage(SP.core,bx-bw*1.4,top,bw*2.8,h);
     g.globalAlpha=al*0.85;
@@ -322,13 +343,13 @@ function seg(i,time){
   for(let k=0;k<2;k++){
     const p=((time*0.09+i*0.11+k*0.5)%1);
     const y=FLOOR-p*h, bh=Math.max(60,h*0.30);
-    g.globalAlpha=dim*br*(main?0.18:0.07)*Math.sin(p*Math.PI)*boost;
+    g.globalAlpha=dim*br*(main?0.18:0.07)*Math.sin(p*Math.PI)*boost*grow;
     g.drawImage(ORB,cx-ww*0.55,y-bh/2,ww*1.1,bh);
   }
   // 顶沿亮线
   const tg=g.createLinearGradient(cx-ww*0.5,top,cx+ww*0.5,top);
   tg.addColorStop(0,'rgba(225,255,248,0)');
-  tg.addColorStop(0.5,'rgba(232,255,251,'+((main?0.9:0.40)*dim*br)+')');
+  tg.addColorStop(0.5,'rgba(232,255,251,'+((main?0.9:0.40)*dim*br*grow)+')');
   tg.addColorStop(1,'rgba(225,255,248,0)');
   g.globalAlpha=1;g.fillStyle=tg;
   g.fillRect(cx-ww*0.5,top-(main?1:0.7),ww,main?1.9:1.3);
@@ -336,18 +357,34 @@ function seg(i,time){
 }
 function frame(now){
   const time=(now-t0)/1000;
+  ENTER=window.__lockEnter!=null?window.__lockEnter:Math.min(1,(now-t0)/1100);
+  if(window.__err) mode='error';
   g.globalCompositeOperation='source-over';g.globalAlpha=1;
-  g.fillStyle=BG;g.fillRect(0,0,W,VH);
+  g.fillStyle=BG;g.fillRect(-W,0,W*3,VH);
   // 背景：上方光源 + 下方地面反光
   let rg=g.createRadialGradient(W*0.5+px*10,-60,10,W*0.5,240,620);
   rg.addColorStop(0,'rgba(18,54,52,0.85)');rg.addColorStop(0.5,'rgba(7,16,18,0.9)');rg.addColorStop(1,'rgba(3,5,7,1)');
-  g.fillStyle=rg;g.fillRect(0,0,W,VH);
+  g.fillStyle=rg;g.fillRect(-W,0,W*3,VH);
 
-  // 地面雾
-  const fg=g.createLinearGradient(0,FLOOR-120,0,FLOOR+10);
-  fg.addColorStop(0,'rgba(20,90,84,0)');
-  fg.addColorStop(1,'rgba(26,110,100,'+(0.16+0.03*Math.sin(time*0.6))+')');
-  g.fillStyle=fg;g.fillRect(0,FLOOR-120,W,130);
+  // 没有数据、或者渲染失败：不画图，画一束将熄未熄的光
+  if(mode!=='ok'){
+    g.globalCompositeOperation='lighter';
+    for(let k=0;k<9;k++){
+      const p=0.5+0.5*Math.sin(time*1.1+k*1.7);
+      g.globalAlpha=(0.035+0.055*p)*(1-k*0.07);
+      g.drawImage(ORB,W/2-110+(k*27)%220-30,FLOOR-12,130,28);
+    }
+    g.globalAlpha=1;g.globalCompositeOperation='source-over';
+    g.textAlign='center';
+    g.font='300 25px "Songti SC","Source Han Serif SC",serif';
+    g.fillStyle='rgba(214,242,237,0.90)';
+    g.fillText(mode==='empty'?'这里没有光':'光没点着',W/2,VH*0.44);
+    g.font='400 12.5px "PingFang SC",system-ui,sans-serif';
+    g.fillStyle='rgba(152,198,193,0.55)';
+    g.fillText(mode==='empty'?'这个仓库里没有可画的模块':'渲染时出了岔子，刷新一下再试',W/2,VH*0.44+30);
+    g.fillText(mode==='empty'?'可能太小，或者只有文档':'数据没读全，不代表仓库有问题',W/2,VH*0.44+52);
+    requestAnimationFrame(frame);return;
+  }
 
   // 光带
   for(let i=DATA.length-1;i>=0;i--)seg(i,time);
@@ -389,7 +426,7 @@ function frame(now){
   g.fillStyle='rgba(225,250,245,0.86)';
   g.fillText(D.repo,M,66);
 
-  const share=Math.round(DATA[0][1]/TOTAL*100);
+  const share=Math.round(DATA[0][1]/TOTAL*100*ease(Math.min(1,ENTER*1.15)));
   const pulse=1+0.012*Math.sin(time*0.8);
   g.save();
   g.translate(M,208);
@@ -454,7 +491,11 @@ function touch(e){
 }
 c.addEventListener('pointerdown',e=>{active=pick((e.clientX-c.getBoundingClientRect().left));});
 c.addEventListener('pointermove',e=>{ if(e.buttons||e.pointerType==='mouse'){ const x=e.clientX-c.getBoundingClientRect().left; px=(x/W-0.5)*2; if(e.pointerType==='mouse') active=pick(x);} });
-c.addEventListener('pointerup',()=>{ if(event.pointerType!=='mouse') active=-1; });
+c.addEventListener('pointerup',e=>{ if(e.pointerType!=='mouse') active=-1; });
+// 过场：换数据时不是切一张图，是让光重新长一遍
+window.__stageReplay=()=>{t0=performance.now();ENTER=0;active=-1;};
+// 调试钩子：锁住入场进度看中间帧（不设就正常播放）
+window.__stageEnter=v=>{window.__lockEnter=v;};
 c.addEventListener('pointerleave',()=>{active=-1;});
 
 `;
@@ -465,7 +506,7 @@ export function buildStageHtml(spec, { profile = 'desktop', width = DESIGN.w, he
 
   // 移动端不是桌面图缩一缩。编码维度都换掉了：
   // 桌面用高度 + 横向铺开，手机用宽度（铺满整屏，55% 就是屏幕一半）。
-  if (profile === 'mobile') {
+  if (profile === 'mobile' || data.empty) {
     return `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
