@@ -463,7 +463,7 @@ function placeLabels() {
       // 所以贴右上角放：右下角那一片永远是空的。
       el.classList.add('corner');
       el.style.right = (VW - (PX0 + PW * 0.96) + 10) + 'px';
-      el.style.top = (p.yBottom - p.height + 2) + 'px';
+      el.style.top = (p.yBottom - 15) + 'px';
     }
     bandsEl.appendChild(el);
     labels.push(el);
