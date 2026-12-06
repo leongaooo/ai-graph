@@ -129,7 +129,7 @@
       "type": "object",
       "required": ["grammar", "focus", "elements"],
       "properties": {
-        "grammar": { "type": "string", "enum": ["sequence", "state"] },
+        "grammar": { "type": "string", "enum": ["sequence", "state", "timeline", "layers"] },
         "focus": { "type": "string" },
         "order": { "type": "array", "items": { "type": "string" } },
         "elements": { "type": "array", "items": { "$ref": "#/$defs/viewElement" } },

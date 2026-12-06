@@ -1,0 +1,156 @@
+{
+  "repoId": "ai-graph",
+  "revision": "d1db156",
+  "indexedAt": "2026-12-06T09:56:28.605Z",
+  "modules": [
+    {
+      "name": "eval",
+      "dir": "eval/",
+      "summary": "口径：修复 harness 是确定性的 patch 执行器，不是 LLM Agent。",
+      "entryFiles": [
+        "eval/run-eval.mjs"
+      ],
+      "dependsOn": [
+        "tools"
+      ],
+      "layer": "app",
+      "fileCount": 68,
+      "lineCount": 29277
+    },
+    {
+      "name": "tools",
+      "dir": "tools/",
+      "summary": "43 个文件，主要集中在 lib、runtime、motif-builders",
+      "entryFiles": [
+        "tools/pipeline.mjs",
+        "tools/build-illustration-showcase.mjs",
+        "tools/visual-spec-lint.mjs"
+      ],
+      "dependsOn": [],
+      "layer": "core",
+      "fileCount": 43,
+      "lineCount": 9753
+    },
+    {
+      "name": "demos",
+      "dir": "demos/",
+      "summary": "四个 demo 共用同一套 MCP 工具，不允许为单个 demo 写专用工具。",
+      "entryFiles": [],
+      "dependsOn": [
+        "tools"
+      ],
+      "layer": "asset",
+      "fileCount": 19,
+      "lineCount": 4489
+    },
+    {
+      "name": "assets",
+      "dir": "assets/",
+      "summary": "32 个文件，主要集中在 scenes、motifs",
+      "entryFiles": [],
+      "dependsOn": [],
+      "layer": "asset",
+      "fileCount": 32,
+      "lineCount": 3624
+    },
+    {
+      "name": "art",
+      "dir": "art/",
+      "summary": "4 个文件，平铺在模块根目录",
+      "entryFiles": [],
+      "dependsOn": [],
+      "layer": "asset",
+      "fileCount": 4,
+      "lineCount": 1893
+    },
+    {
+      "name": "root",
+      "dir": ".",
+      "summary": "为软件界面、产品网站和开发文档生成可直接使用的 SVG 插画。",
+      "entryFiles": [],
+      "dependsOn": [],
+      "layer": "other",
+      "fileCount": 11,
+      "lineCount": 1331
+    },
+    {
+      "name": "docs",
+      "dir": "docs/",
+      "summary": "8 个文件，平铺在模块根目录",
+      "entryFiles": [],
+      "dependsOn": [],
+      "layer": "docs",
+      "fileCount": 8,
+      "lineCount": 980
+    },
+    {
+      "name": "showcase",
+      "dir": "showcase/",
+      "summary": "7 个文件，主要集中在 illustrations",
+      "entryFiles": [],
+      "dependsOn": [],
+      "layer": "asset",
+      "fileCount": 7,
+      "lineCount": 463
+    },
+    {
+      "name": "examples",
+      "dir": "examples/",
+      "summary": "8 个文件，主要集中在 showcase、covers、launch",
+      "entryFiles": [],
+      "dependsOn": [],
+      "layer": "asset",
+      "fileCount": 8,
+      "lineCount": 259
+    },
+    {
+      "name": "schema",
+      "dir": "schema/",
+      "summary": "1 个文件，平铺在模块根目录",
+      "entryFiles": [],
+      "dependsOn": [],
+      "layer": "core",
+      "fileCount": 1,
+      "lineCount": 157
+    },
+    {
+      "name": "--out",
+      "dir": "--out/",
+      "summary": "1 个文件，平铺在模块根目录",
+      "entryFiles": [],
+      "dependsOn": [],
+      "layer": "asset",
+      "fileCount": 1,
+      "lineCount": 33
+    },
+    {
+      "name": "templates",
+      "dir": "templates/",
+      "summary": "1 个文件，平铺在模块根目录",
+      "entryFiles": [],
+      "dependsOn": [],
+      "layer": "asset",
+      "fileCount": 1,
+      "lineCount": 25
+    }
+  ],
+  "edges": [
+    {
+      "from": "demos",
+      "to": "tools",
+      "kind": "imports",
+      "evidence": "demos/incident-state/verify-downgrade.mjs → tools/runtime/validate.mjs"
+    },
+    {
+      "from": "eval",
+      "to": "tools",
+      "kind": "imports",
+      "evidence": "eval/run-eval.mjs → tools/runtime/validate.mjs"
+    }
+  ],
+  "stats": {
+    "files": 203,
+    "chunks": 0,
+    "lines": 52284
+  }
+}

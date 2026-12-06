@@ -76,7 +76,7 @@ npm run runtime:test        # 15/15，含多来源 validate/compile
 npm run eval:run            # 32/32 fixture；29/29 两次调用内修复
 npm run mcp:start
 
-# 四个真实 demo
+# 五个真实 demo
 node tools/runtime/cli.mjs validate demos/pr-change/spec.json
 node tools/runtime/cli.mjs compile demos/pr-change/spec.json out/demos/pr-change both
 
@@ -85,6 +85,9 @@ node demos/incident-state/verify-downgrade.mjs
 
 node tools/runtime/cli.mjs validate demos/research-claims/spec.json
 node demos/research-claims/verify-stale.mjs
+
+node tools/runtime/cli.mjs validate demos/codebase-layers/spec.json
+node tools/runtime/cli.mjs compile demos/codebase-layers/spec.json out/demos/codebase-layers both
 ```
 
 文档：
@@ -92,7 +95,7 @@ node demos/research-claims/verify-stale.mjs
 - 协议：[`docs/visual-spec-v0.2.md`](docs/visual-spec-v0.2.md)
 - MCP：[`docs/mcp-runtime.md`](docs/mcp-runtime.md)
 - 整体计划：[`docs/ai-native-runtime-plan.md`](docs/ai-native-runtime-plan.md)
-- 四个 demo：[`demos/README.md`](demos/README.md)
+- 五个 demo：[`demos/README.md`](demos/README.md)
 - 32 eval：[`eval/README.md`](eval/README.md)
 - JSON Schema：[`schema/visual-spec.v0.2.schema.json`](schema/visual-spec.v0.2.schema.json)
 

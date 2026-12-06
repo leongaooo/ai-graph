@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { lintVisualSpec } from './visual-spec-lint.mjs';
 import { buildState } from './lib/state-layout.mjs';
+import { buildLayers } from './lib/layers-layout.mjs';
 import { buildSequence } from './lib/sequence-layout.mjs';
 import { canvas, esc, layout, palette, paper, typeBlock } from './lib/ink.mjs';
 
@@ -393,6 +394,9 @@ export function build(artPath = defaultArt, outDir = defaultOut, options = {}) {
   if (!art) throw new Error('spec JSON 解析失败');
   if (['state', 'timeline'].includes(art.view?.grammar)) {
     return buildState(art, outDir, semanticReport);
+  }
+  if (art.view?.grammar === 'layers') {
+    return buildLayers(art, outDir, semanticReport);
   }
   // 第一份样本保留原有定制构图，避免改变已验证的 artifact hash；
   // 其余 sequence spec 走数据驱动布局，按 view.order / elements 生成。

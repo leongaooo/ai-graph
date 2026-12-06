@@ -16,8 +16,9 @@ const repairHints = {
   focusClaim: 'view.focus 必须指向已有 claim id。',
   acceptanceVisibleRefs: 'acceptance.visibleRefs 必须指向已有 view element id。',
   sourceSha256: '源文件已变化；重新计算整篇 sha256 并更新 spec，或恢复原来源。',
-  grammarSupported: 'view.grammar 只能是 sequence / state；新增语法先扩协议与布局器。',
-  stateLayoutRefs: 'state 的 lane / state / loop step / feedback / edge / note 必须存在，且全部进入 view.elements。'
+  grammarSupported: 'view.grammar 只能是 sequence / state / timeline / layers；新增语法先扩协议与布局器。',
+  stateLayoutRefs: 'state 的 lane / state / loop step / feedback / edge / note 必须存在，且全部进入 view.elements。',
+  layersLayoutRefs: 'layers 的 band / node / edge 必须存在，每个模块都要归入一条分层带，且全部进入 view.elements。'
 };
 
 function parsePathIndex(path, collection) {

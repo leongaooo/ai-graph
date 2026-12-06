@@ -22,6 +22,7 @@ const hash = value => createHash('sha256').update(value).digest('hex');
 const stateElementId = ref => `state-${String(ref).replace(/^st-/, '')}`;
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const asArray = value => Array.isArray(value) ? value : [];
+const viewElementIdsOf = spec => new Set(asArray(spec.view?.elements).map(item => item?.id));
 const sourceRefsOf = item => {
   if (Array.isArray(item?.sourceRefs)) return item.sourceRefs;
   if (typeof item?.sourceRef === 'string') return [item.sourceRef];
@@ -104,7 +105,8 @@ function createReport(specPath, options = {}) {
   registerIds(spec.unknowns, 'unknowns', semanticById);
   registerIds(spec.inferences, 'inferences', semanticById);
   registerIds(spec.metrics, 'metrics', semanticById);
-  registerIds(spec.levels, 'levels', new Map());
+  // levels 是可被 view 引用的分组对象（layers 图法的分层带指向它），按语义对象登记
+  registerIds(spec.levels, 'levels', semanticById);
   registerIds(spec.acceptance, 'acceptance', new Map());
   const viewElements = new Map();
   registerIds(spec.view?.elements, 'view.elements', viewElements);
@@ -175,8 +177,8 @@ function createReport(specPath, options = {}) {
   }
 
   const grammar = spec.view?.grammar;
-  if (!['sequence', 'state', 'timeline'].includes(grammar)) {
-    fail('grammarSupported', 'view.grammar', `不支持的图法：${grammar ?? '(missing)'}；当前只支持 sequence / state / timeline`);
+  if (!['sequence', 'state', 'timeline', 'layers'].includes(grammar)) {
+    fail('grammarSupported', 'view.grammar', `不支持的图法：${grammar ?? '(missing)'}；当前只支持 sequence / state / timeline / layers`);
   }
 
   if (grammar === 'state') {
@@ -212,6 +214,33 @@ function createReport(specPath, options = {}) {
     }
     if (spec.view?.edge?.ref && !semanticById.has(spec.view.edge.ref)) {
       fail('stateLayoutRefs', 'view.edge.ref', `edge ref 不存在：${spec.view.edge.ref}`);
+    }
+  }
+
+  if (grammar === 'layers') {
+    const bands = asArray(spec.view?.bands);
+    if (bands.length === 0) fail('layersLayoutRefs', 'view.bands', 'layers 图法必须提供非空 bands');
+    const bandNodes = new Set();
+    for (const [index, band] of bands.entries()) {
+      if (!semanticById.has(band?.ref)) fail('layersLayoutRefs', `view.bands[${index}].ref`, `band ref 不存在：${band?.ref}`);
+      if (!Array.isArray(band?.nodes) || band.nodes.length === 0) {
+        fail('layersLayoutRefs', `view.bands[${index}].nodes`, 'band 必须提供非空 nodes');
+      } else {
+        for (const [slot, node] of band.nodes.entries()) {
+          bandNodes.add(node);
+          const element = (spec.view?.elements ?? []).find(item => item?.id === node);
+          if (!element) fail('layersLayoutRefs', `view.bands[${index}].nodes[${slot}]`, `模块没有进入 view.elements：${node}`);
+          else if (!semanticById.has(element.ref)) fail('layersLayoutRefs', `view.bands[${index}].nodes[${slot}]`, `模块 ref 不存在：${element.ref}`);
+        }
+      }
+    }
+    const strayNodes = asArray(spec.view?.elements).filter(item => item?.kind === 'node' && !bandNodes.has(item?.id));
+    if (strayNodes.length > 0) fail('layersLayoutRefs', 'view.elements', `有模块没有归入任何分层：${strayNodes.map(item => item.id).join('、')}`);
+
+    const relationIds = new Set(asArray(spec.relations).map(item => item?.id));
+    for (const [index, edge] of asArray(spec.view?.edges).entries()) {
+      if (!relationIds.has(edge?.ref)) fail('layersLayoutRefs', `view.edges[${index}].ref`, `依赖 ref 不是 relation：${edge?.ref}`);
+      if (!viewElementIdsOf(spec).has(edge?.id)) fail('layersLayoutRefs', `view.edges[${index}].id`, `view.elements 缺少依赖边：${edge?.id}`);
     }
   }
 

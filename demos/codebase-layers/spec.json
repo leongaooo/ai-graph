@@ -1,0 +1,686 @@
+{
+  "protocol": "ai-graph/visual-spec@0.2",
+  "version": "0.2",
+  "id": "repo-layers-ai-graph",
+  "seed": 20261206,
+  "intent": {
+    "text": "把 ai-graph@d1db156 的模块分层、体量占比和依赖方向画成一张能回指证据的图。",
+    "question": "这个仓库由哪些模块组成，谁依赖谁，哪里最重？",
+    "audience": "接手这个仓库的工程师 / 面试官 / 代码审查者",
+    "constraints": [
+      "不补索引里没有的模块",
+      "没有依赖证据就画虚线",
+      "数字必须能在 repomap.json 里点到行"
+    ],
+    "mainConclusion": {
+      "claimRef": "c-main",
+      "text": "ai-graph 是 11 个模块的结构，eval 占最大体量。"
+    }
+  },
+  "sources": [
+    {
+      "id": "src-map",
+      "uri": "sources/repomap.json",
+      "title": "RepoMap · ai-graph@d1db156",
+      "date": "2026-12-06",
+      "sha256": "e22142c1ba0d75c4ba4e2d85bc0a99b559a69e2515f634e149d75079ad4978c9",
+      "locators": [
+        {
+          "id": "loc-eval",
+          "lineStart": 7,
+          "lineEnd": 12,
+          "textHash": "0a70aa949dd05252248b52c4f970bff5b78a14292c08cd4a7b617ac5fa43fa5a",
+          "excerpt": "\"name\": \"eval\","
+        },
+        {
+          "id": "loc-tools",
+          "lineStart": 21,
+          "lineEnd": 26,
+          "textHash": "9940cd9d78a59cb2daee8021bf970c40139889cb792ef9012261faac3526c0b5",
+          "excerpt": "\"name\": \"tools\","
+        },
+        {
+          "id": "loc-schema",
+          "lineStart": 107,
+          "lineEnd": 112,
+          "textHash": "6d14b45f7dccb4fcce392bbb0e14032403c1e23509ef5344a9a243bb56a45232",
+          "excerpt": "\"name\": \"schema\","
+        },
+        {
+          "id": "loc-demos",
+          "lineStart": 35,
+          "lineEnd": 40,
+          "textHash": "3a4bf26fd3b8052910ce83e5b7eddc210d932d34bb511207198379cad9f4a5ce",
+          "excerpt": "\"name\": \"demos\","
+        },
+        {
+          "id": "loc-assets",
+          "lineStart": 47,
+          "lineEnd": 52,
+          "textHash": "a28fc8944f790e4138731f0486cd67e27c092844778911030c78741a84e9c00b",
+          "excerpt": "\"name\": \"assets\","
+        },
+        {
+          "id": "loc-art",
+          "lineStart": 57,
+          "lineEnd": 62,
+          "textHash": "123fc9d9b9beef73d03ba7957c0b09f31f5a14895ed744c2f85fab696cc7496b",
+          "excerpt": "\"name\": \"art\","
+        },
+        {
+          "id": "loc-showcase",
+          "lineStart": 87,
+          "lineEnd": 92,
+          "textHash": "046e6fd77049705d8a0f476513ef3c7bb29c6efe7af5b8ed0c2a119764493953",
+          "excerpt": "\"name\": \"showcase\","
+        },
+        {
+          "id": "loc-examples",
+          "lineStart": 97,
+          "lineEnd": 102,
+          "textHash": "1474fc3df8dd80fe580224616b3522ae98cf9eb072225439cc9ae0b88d66dee5",
+          "excerpt": "\"name\": \"examples\","
+        },
+        {
+          "id": "loc-templates",
+          "lineStart": 127,
+          "lineEnd": 132,
+          "textHash": "ab4c810c50a38a4aab9d6dcffec31fb4458372d4a2bfad134a74de9fd05ffa9e",
+          "excerpt": "\"name\": \"templates\","
+        },
+        {
+          "id": "loc-docs",
+          "lineStart": 77,
+          "lineEnd": 82,
+          "textHash": "bfbb575ec6ce166d44e0e91caad6ea1dd960ac65b657af28b92e5690a74c0fd1",
+          "excerpt": "\"name\": \"docs\","
+        },
+        {
+          "id": "loc-root",
+          "lineStart": 67,
+          "lineEnd": 72,
+          "textHash": "6ae33ef1e0ed6cfa887a315e985cd1ce82b959caf2e183a8ee04a1ebcc299a5d",
+          "excerpt": "\"name\": \"root\","
+        },
+        {
+          "id": "loc-edge-0",
+          "lineStart": 142,
+          "lineEnd": 142,
+          "textHash": "165bc2dd9b2cd20b4bb08afd5c97a81b13851a58a6892fe78484c7d373ec1597",
+          "excerpt": "\"evidence\": \"demos/incident-state/verify-downgrade.mjs → tools/runtime/validate.mjs\""
+        },
+        {
+          "id": "loc-edge-1",
+          "lineStart": 148,
+          "lineEnd": 148,
+          "textHash": "56bf0d332b7adaa230d4a8205c90ed76dd416e57cc269d51a3e9a791c2404d52",
+          "excerpt": "\"evidence\": \"eval/run-eval.mjs → tools/runtime/validate.mjs\""
+        },
+        {
+          "id": "loc-stats",
+          "lineStart": 152,
+          "lineEnd": 152,
+          "textHash": "c4082db50611c045dc2c2547a3129603b00804cfa54ee8785b08c4a675e5924f",
+          "excerpt": "\"files\": 203,"
+        }
+      ]
+    }
+  ],
+  "semantic": {
+    "entities": [
+      {
+        "id": "ent-eval",
+        "label": "eval",
+        "kind": "module",
+        "layer": "app",
+        "fileCount": 68,
+        "lineCount": 29277,
+        "summary": "口径：修复 harness 是确定性的 patch 执行器，不是 LLM Agent。",
+        "status": "supported",
+        "sourceRefs": [
+          "loc-eval"
+        ]
+      },
+      {
+        "id": "ent-tools",
+        "label": "tools",
+        "kind": "module",
+        "layer": "core",
+        "fileCount": 43,
+        "lineCount": 9753,
+        "summary": "43 个文件，主要集中在 lib、runtime、motif-builders",
+        "status": "supported",
+        "sourceRefs": [
+          "loc-tools"
+        ]
+      },
+      {
+        "id": "ent-schema",
+        "label": "schema",
+        "kind": "module",
+        "layer": "core",
+        "fileCount": 1,
+        "lineCount": 157,
+        "summary": "1 个文件，平铺在模块根目录",
+        "status": "supported",
+        "sourceRefs": [
+          "loc-schema"
+        ]
+      },
+      {
+        "id": "ent-demos",
+        "label": "demos",
+        "kind": "module",
+        "layer": "asset",
+        "fileCount": 19,
+        "lineCount": 4489,
+        "summary": "四个 demo 共用同一套 MCP 工具，不允许为单个 demo 写专用工具。",
+        "status": "supported",
+        "sourceRefs": [
+          "loc-demos"
+        ]
+      },
+      {
+        "id": "ent-assets",
+        "label": "assets",
+        "kind": "module",
+        "layer": "asset",
+        "fileCount": 32,
+        "lineCount": 3624,
+        "summary": "32 个文件，主要集中在 scenes、motifs",
+        "status": "supported",
+        "sourceRefs": [
+          "loc-assets"
+        ]
+      },
+      {
+        "id": "ent-art",
+        "label": "art",
+        "kind": "module",
+        "layer": "asset",
+        "fileCount": 4,
+        "lineCount": 1893,
+        "summary": "4 个文件，平铺在模块根目录",
+        "status": "supported",
+        "sourceRefs": [
+          "loc-art"
+        ]
+      },
+      {
+        "id": "ent-showcase",
+        "label": "showcase",
+        "kind": "module",
+        "layer": "asset",
+        "fileCount": 7,
+        "lineCount": 463,
+        "summary": "7 个文件，主要集中在 illustrations",
+        "status": "supported",
+        "sourceRefs": [
+          "loc-showcase"
+        ]
+      },
+      {
+        "id": "ent-examples",
+        "label": "examples",
+        "kind": "module",
+        "layer": "asset",
+        "fileCount": 8,
+        "lineCount": 259,
+        "summary": "8 个文件，主要集中在 showcase、covers、launch",
+        "status": "supported",
+        "sourceRefs": [
+          "loc-examples"
+        ]
+      },
+      {
+        "id": "ent-templates",
+        "label": "templates",
+        "kind": "module",
+        "layer": "asset",
+        "fileCount": 1,
+        "lineCount": 25,
+        "summary": "1 个文件，平铺在模块根目录",
+        "status": "supported",
+        "sourceRefs": [
+          "loc-templates"
+        ]
+      },
+      {
+        "id": "ent-docs",
+        "label": "docs",
+        "kind": "module",
+        "layer": "docs",
+        "fileCount": 8,
+        "lineCount": 980,
+        "summary": "8 个文件，平铺在模块根目录",
+        "status": "supported",
+        "sourceRefs": [
+          "loc-docs"
+        ]
+      },
+      {
+        "id": "ent-root",
+        "label": "root",
+        "kind": "module",
+        "layer": "other",
+        "fileCount": 11,
+        "lineCount": 1331,
+        "summary": "为软件界面、产品网站和开发文档生成可直接使用的 SVG 插画。",
+        "status": "supported",
+        "sourceRefs": [
+          "loc-root"
+        ]
+      }
+    ],
+    "relations": [
+      {
+        "id": "r-demos-tools-0",
+        "from": "ent-demos",
+        "to": "ent-tools",
+        "label": "imports",
+        "status": "supported",
+        "sourceRefs": [
+          "loc-edge-0"
+        ]
+      },
+      {
+        "id": "r-eval-tools-1",
+        "from": "ent-eval",
+        "to": "ent-tools",
+        "label": "imports",
+        "status": "supported",
+        "sourceRefs": [
+          "loc-edge-1"
+        ]
+      }
+    ],
+    "claims": [
+      {
+        "id": "c-main",
+        "text": "ai-graph 由 11 个模块组成：eval 体量最大（68 文件 / 29277 行），依赖边集中在 demos、tools、eval。",
+        "status": "inferred",
+        "reason": "由 repomap.json 的模块与依赖条目汇总得出，单条记录不足以单独support"
+      },
+      {
+        "id": "c-skew",
+        "text": "eval 一个模块占全图 56% 的代码行。",
+        "status": "inferred",
+        "reason": "按模块行数求和后取占比"
+      }
+    ],
+    "metrics": [
+      {
+        "id": "m-eval-lines",
+        "label": "eval 行数",
+        "value": 29277,
+        "unit": "行",
+        "sourceRefs": [
+          "loc-eval"
+        ]
+      },
+      {
+        "id": "m-tools-lines",
+        "label": "tools 行数",
+        "value": 9753,
+        "unit": "行",
+        "sourceRefs": [
+          "loc-tools"
+        ]
+      },
+      {
+        "id": "m-schema-lines",
+        "label": "schema 行数",
+        "value": 157,
+        "unit": "行",
+        "sourceRefs": [
+          "loc-schema"
+        ]
+      },
+      {
+        "id": "m-demos-lines",
+        "label": "demos 行数",
+        "value": 4489,
+        "unit": "行",
+        "sourceRefs": [
+          "loc-demos"
+        ]
+      },
+      {
+        "id": "m-assets-lines",
+        "label": "assets 行数",
+        "value": 3624,
+        "unit": "行",
+        "sourceRefs": [
+          "loc-assets"
+        ]
+      },
+      {
+        "id": "m-art-lines",
+        "label": "art 行数",
+        "value": 1893,
+        "unit": "行",
+        "sourceRefs": [
+          "loc-art"
+        ]
+      },
+      {
+        "id": "m-showcase-lines",
+        "label": "showcase 行数",
+        "value": 463,
+        "unit": "行",
+        "sourceRefs": [
+          "loc-showcase"
+        ]
+      },
+      {
+        "id": "m-examples-lines",
+        "label": "examples 行数",
+        "value": 259,
+        "unit": "行",
+        "sourceRefs": [
+          "loc-examples"
+        ]
+      },
+      {
+        "id": "m-templates-lines",
+        "label": "templates 行数",
+        "value": 25,
+        "unit": "行",
+        "sourceRefs": [
+          "loc-templates"
+        ]
+      },
+      {
+        "id": "m-docs-lines",
+        "label": "docs 行数",
+        "value": 980,
+        "unit": "行",
+        "sourceRefs": [
+          "loc-docs"
+        ]
+      },
+      {
+        "id": "m-root-lines",
+        "label": "root 行数",
+        "value": 1331,
+        "unit": "行",
+        "sourceRefs": [
+          "loc-root"
+        ]
+      },
+      {
+        "id": "m-files",
+        "label": "文件总数",
+        "value": 203,
+        "unit": "个",
+        "sourceRefs": [
+          "loc-stats"
+        ]
+      },
+      {
+        "id": "m-total-lines",
+        "label": "代码行总数",
+        "value": 52284,
+        "unit": "行",
+        "sourceRefs": [
+          "loc-stats"
+        ]
+      }
+    ],
+    "unknowns": [
+      {
+        "id": "u-schema",
+        "label": "schema 的对外依赖",
+        "text": "索引里没有看到 schema 与其他模块之间的 import，可能是入口脚本或纯数据目录。",
+        "status": "unknown",
+        "lineStyle": "dashed"
+      },
+      {
+        "id": "u-assets",
+        "label": "assets 的对外依赖",
+        "text": "索引里没有看到 assets 与其他模块之间的 import，可能是入口脚本或纯数据目录。",
+        "status": "unknown",
+        "lineStyle": "dashed"
+      },
+      {
+        "id": "u-art",
+        "label": "art 的对外依赖",
+        "text": "索引里没有看到 art 与其他模块之间的 import，可能是入口脚本或纯数据目录。",
+        "status": "unknown",
+        "lineStyle": "dashed"
+      },
+      {
+        "id": "u-showcase",
+        "label": "showcase 的对外依赖",
+        "text": "索引里没有看到 showcase 与其他模块之间的 import，可能是入口脚本或纯数据目录。",
+        "status": "unknown",
+        "lineStyle": "dashed"
+      }
+    ],
+    "inferences": [],
+    "levels": [
+      {
+        "id": "l-app",
+        "label": "应用",
+        "layer": "app"
+      },
+      {
+        "id": "l-core",
+        "label": "核心",
+        "layer": "core"
+      },
+      {
+        "id": "l-asset",
+        "label": "素材",
+        "layer": "asset"
+      },
+      {
+        "id": "l-docs",
+        "label": "文档",
+        "layer": "docs"
+      },
+      {
+        "id": "l-other",
+        "label": "其他",
+        "layer": "other"
+      }
+    ]
+  },
+  "view": {
+    "grammar": "layers",
+    "focus": "c-main",
+    "bands": [
+      {
+        "id": "band-app",
+        "ref": "l-app",
+        "label": "应用",
+        "nodes": [
+          "node-eval"
+        ]
+      },
+      {
+        "id": "band-core",
+        "ref": "l-core",
+        "label": "核心",
+        "nodes": [
+          "node-tools",
+          "node-schema"
+        ]
+      },
+      {
+        "id": "band-asset",
+        "ref": "l-asset",
+        "label": "素材",
+        "nodes": [
+          "node-demos",
+          "node-assets",
+          "node-art",
+          "node-showcase",
+          "node-examples",
+          "node-templates"
+        ]
+      },
+      {
+        "id": "band-docs",
+        "ref": "l-docs",
+        "label": "文档",
+        "nodes": [
+          "node-docs"
+        ]
+      },
+      {
+        "id": "band-other",
+        "ref": "l-other",
+        "label": "其他",
+        "nodes": [
+          "node-root"
+        ]
+      }
+    ],
+    "edges": [
+      {
+        "id": "edge-demos-tools-0",
+        "ref": "r-demos-tools-0"
+      },
+      {
+        "id": "edge-eval-tools-1",
+        "ref": "r-eval-tools-1"
+      }
+    ],
+    "elements": [
+      {
+        "id": "node-eval",
+        "ref": "ent-eval",
+        "kind": "node",
+        "status": "supported",
+        "lineStyle": "solid"
+      },
+      {
+        "id": "node-tools",
+        "ref": "ent-tools",
+        "kind": "node",
+        "status": "supported",
+        "lineStyle": "solid"
+      },
+      {
+        "id": "node-schema",
+        "ref": "ent-schema",
+        "kind": "node",
+        "status": "supported",
+        "lineStyle": "solid"
+      },
+      {
+        "id": "node-demos",
+        "ref": "ent-demos",
+        "kind": "node",
+        "status": "supported",
+        "lineStyle": "solid"
+      },
+      {
+        "id": "node-assets",
+        "ref": "ent-assets",
+        "kind": "node",
+        "status": "supported",
+        "lineStyle": "solid"
+      },
+      {
+        "id": "node-art",
+        "ref": "ent-art",
+        "kind": "node",
+        "status": "supported",
+        "lineStyle": "solid"
+      },
+      {
+        "id": "node-showcase",
+        "ref": "ent-showcase",
+        "kind": "node",
+        "status": "supported",
+        "lineStyle": "solid"
+      },
+      {
+        "id": "node-examples",
+        "ref": "ent-examples",
+        "kind": "node",
+        "status": "supported",
+        "lineStyle": "solid"
+      },
+      {
+        "id": "node-templates",
+        "ref": "ent-templates",
+        "kind": "node",
+        "status": "supported",
+        "lineStyle": "solid"
+      },
+      {
+        "id": "node-docs",
+        "ref": "ent-docs",
+        "kind": "node",
+        "status": "supported",
+        "lineStyle": "solid"
+      },
+      {
+        "id": "node-root",
+        "ref": "ent-root",
+        "kind": "node",
+        "status": "supported",
+        "lineStyle": "solid"
+      },
+      {
+        "id": "edge-demos-tools-0",
+        "ref": "r-demos-tools-0",
+        "kind": "edge",
+        "status": "supported",
+        "lineStyle": "solid",
+        "label": "demos/incident-state/verify-downgrade.mjs → tools/runtime/validate.mjs"
+      },
+      {
+        "id": "edge-eval-tools-1",
+        "ref": "r-eval-tools-1",
+        "kind": "edge",
+        "status": "supported",
+        "lineStyle": "solid",
+        "label": "eval/run-eval.mjs → tools/runtime/validate.mjs"
+      }
+    ]
+  },
+  "copy": {
+    "title": "ai-graph",
+    "subtitle": "d1db156 · 203 文件 · 52.3k 行 · 11 模块 · 2 条依赖 · 2026-12-06"
+  },
+  "acceptance": [
+    {
+      "id": "a-bands",
+      "text": "每个模块都落在一条分层带上，没有游离节点",
+      "visibleRefs": [
+        "node-eval",
+        "node-tools",
+        "node-schema",
+        "node-demos",
+        "node-assets",
+        "node-art",
+        "node-showcase",
+        "node-examples",
+        "node-templates",
+        "node-docs",
+        "node-root"
+      ]
+    },
+    {
+      "id": "a-layers",
+      "text": "图上一共 11 个模块，覆盖 eval、tools、schema、demos、assets、art、showcase、examples、templates、docs、root",
+      "visibleRefs": [
+        "node-eval",
+        "node-tools",
+        "node-schema",
+        "node-demos",
+        "node-assets",
+        "node-art",
+        "node-showcase",
+        "node-examples",
+        "node-templates",
+        "node-docs",
+        "node-root"
+      ]
+    }
+  ]
+}
