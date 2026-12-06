@@ -56,7 +56,11 @@ float barDensity(vec2 p, float z){
 
     float cx = b.x + b.y * 0.5;
     float h  = b.z * (1.0 - 0.10 * z) * uEnter;
-    float r  = b.y * (0.16 + 0.09 * z);
+    // 亮芯半径跟着柱宽走，但必须封顶。真把整根宽柱点亮，
+    // 51% 那一根会糊成一堵光幕，把标题一起淹掉——宽度是编码，
+    // 靠"底面积"表达就够，不需要整片发光。
+    float r  = clamp(b.y * 0.17, 13.0, 62.0) * (1.0 + 0.12 * z);
+    float halfW = max(b.y * 0.5, 1.6);
     float dx = p.x - cx;
     float dy = uFloor - p.y;          // 从地面往上的高度
 
@@ -65,7 +69,9 @@ float barDensity(vec2 p, float z){
     // 横向：主高斯算"雾"，再叠一个窄高斯当"芯"。
     // 只有外层辉光的话，整根柱子是一片匀质的灰，看不出亮度中心。
     float radial = exp(-(dx * dx) / (r * r))
-                 + 0.42 * exp(-(dx * dx) / (r * r * 0.34));
+                 + 0.46 * exp(-(dx * dx) / (r * r * 0.34));
+    // 宽度仍然要读得出来：柱宽超出亮芯的部分留一层极淡的雾
+    radial += 0.16 * exp(-(dx * dx) / (halfW * halfW) * 2.6);
 
     float dim = (uActive >= 0 && i != uActive) ? 0.16 : 1.0;
     float hot = (i == uActive) ? 2.1 : 1.0;
@@ -79,8 +85,8 @@ float barDensity(vec2 p, float z){
     // 顶沿：光柱在顶端收束成一条亮线。这是 2D 版最抓眼的一笔——
     // 光有了"端面"，柱子才立得住，否则顶端永远是一坨软雾。
     float cap = exp(-pow((dy - h) / max(2.8, h * 0.014), 2.0));
-    float capW = exp(-(dx * dx) / (r * r * 0.42));
-    a += cap * capW * b.w * 3.4 * persp * dim * hot;
+    float capW = exp(-(dx * dx) / (r * r) * 1.6);
+    a += cap * capW * b.w * 2.2 * persp * dim * hot * clamp(b.y / 72.0, 0.25, 1.0);
   }
   return a;
 }
@@ -106,7 +112,7 @@ void main(){
     float turb = 0.88 + 0.26 * (noise(p * 0.026 + vec2(0.0, -uTime * 0.34)) - 0.5);
     d *= turb;
 
-    float a = d * 0.036;               // 每步吸收系数：太小像塑料发光，太大直接糊成一片白
+    float a = d * 0.040;               // 每步吸收系数：太小像塑料发光，太大直接糊成一片白
     acc += a * T;
     T *= (1.0 - a);
     if (T < 0.02) break;
@@ -136,7 +142,7 @@ void main(){
   col *= vec3(0.88, 1.0, 0.94);
 
   // Reinhard 而不是指数压制：exp 会把青绿压成灰蓝，光看起来像蒙了层土
-  col = col / (1.0 + col) * 1.62;
+  col = col / (1.0 + col) * 1.92;
 
   // 抖动，消掉渐变里的色阶
   col += (hash(gl_FragCoord.xy + uTime) - 0.5) * 0.012;
@@ -196,22 +202,27 @@ function html(data, { width = 390 } = {}) {
   html,body{margin:0;height:100%;background:#030507;overflow:hidden;
     font-family:"PingFang SC",system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
   .stage{position:fixed;inset:0;display:flex;justify-content:center}
-  .col{position:relative;width:100%;max-width:${width}px;height:100%}
+  .col{position:relative;width:100%;max-width:1180px;height:100%}
   canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
   .hud,.labels,.tip,.sheet{position:absolute}
   .hud{left:18px;right:18px;top:0;pointer-events:none}
-  .kicker{margin-top:44px;font-size:9.5px;letter-spacing:.14em;color:rgba(150,225,212,.55)}
-  .repo{margin-top:6px;font-size:13px;font-weight:600;color:rgba(225,250,245,.88)}
+  /* 文字压在光上时必须先压一层暗，否则亮的地方反而把标题吃掉 */
+  .hud::before{content:"";position:absolute;left:-46px;right:-46px;top:-30px;height:64%;
+    pointer-events:none;z-index:-1;
+    background:radial-gradient(130% 82% at 0% 18%,rgba(3,5,7,.92),rgba(3,5,7,.46) 48%,rgba(3,5,7,0) 78%)}
+  .kicker{font-size:9.5px;letter-spacing:.16em;color:rgba(132,240,222,.62)}
+  .repo{margin-top:6px;font-size:13px;font-weight:600;color:rgba(236,255,251,.94);
+    text-shadow:0 0 16px rgba(90,255,224,.35)}
   .big{margin-top:52px;font-family:"Songti SC","Source Han Serif SC",serif;font-size:132px;
-    line-height:.92;font-weight:300;color:rgba(242,255,252,.97);
-    text-shadow:0 0 34px rgba(120,255,232,.42)}
-  .lede{margin-top:14px;font-size:15px;color:rgba(205,240,234,.84)}
-  .meta{margin-top:7px;font-size:11px;color:rgba(150,200,194,.44)}
-  .labels{left:0;right:0;bottom:76px;height:22px;pointer-events:none}
-  .lb{position:absolute;transform:translateX(-50%);font-size:9.5px;color:rgba(175,230,222,.42);
-    white-space:nowrap;transition:color .18s}
+    line-height:.92;font-weight:300;color:#f4fffd;
+    text-shadow:0 0 28px rgba(140,255,236,.62),0 0 74px rgba(64,210,186,.30)}
+  .lede{margin-top:14px;font-size:15px;color:rgba(226,252,247,.93)}
+  .meta{margin-top:7px;font-size:11px;color:rgba(158,214,207,.56)}
+  .labels{left:0;right:0;height:22px;pointer-events:none}
+  .lb{position:absolute;transform:translateX(-50%);font-size:9.5px;color:rgba(190,240,232,.52);
+    white-space:nowrap;transition:color .18s;text-shadow:0 1px 6px rgba(0,0,0,.95),0 0 14px rgba(0,0,0,.7)}
   .lb.on{color:rgba(226,255,250,.98)}
-  .tip{left:0;right:0;bottom:22px;text-align:center;font-size:10.5px;color:rgba(140,195,190,.34);
+  .tip{left:0;right:0;text-align:center;font-size:10.5px;color:rgba(140,195,190,.34);
     transition:opacity .2s}
   .tip.hide{opacity:0}
   .sheet{left:12px;right:12px;bottom:16px;padding:12px 14px;border-radius:10px;
@@ -252,17 +263,25 @@ const FRAG = ${JSON.stringify(FRAG)};
 
 const D = ${payload};
 
-// ---------- 布局：与 2D 版同一套编码，宽度 = 行数占比 ----------
+// ---------- 布局：同一套编码，宽度 = 行数占比 ----------
+// 手机铺满 390，桌面铺满整幅——同一份数据在宽屏上就是一片横展开的地层，
+// 不需要为桌面另画一套图。编码一致，读法才一致。
 const TOTAL = D.bars.reduce((s, b) => s + b.lines, 0) || 1;
-const M = 18, INNER = ${width} - M * 2;
 const shares = D.bars.map(b => b.lines / TOTAL);
-let widths = shares.map(s => Math.max(4, s * INNER));
-const sum = widths.reduce((a, b) => a + b, 0);
-widths = widths.map(w => w * INNER / sum);
+let W = 390, M = 18, INNER = 354;
+let widths = [], X = [];
 
-const X = [];
-let acc = 0;
-for (const w of widths) { X.push(M + acc); acc += w; }
+function computeLayout() {
+  widths = shares.map(s => Math.max(4, s * INNER));
+  const sum = widths.reduce((a, b) => a + b, 0) || 1;
+  widths = widths.map(w => w * INNER / sum);
+  X = [];
+  // 宽屏下图区宽度受画面高度约束，否则 56% 那一根会变成一堵光墙，
+  // 宽高比一失衡，"柱"就读成"幕"。多出来的宽度两侧留白，图反而更立。
+  const left = M + Math.max(0, (W - M * 2 - INNER) / 2);
+  let acc = 0;
+  for (const w of widths) { X.push(left + acc); acc += w; }
+}
 
 // ---------- 文字层 ----------
 document.querySelector('.repo').textContent = D.repo;
@@ -283,7 +302,6 @@ D.bars.forEach((b, i) => {
   const el = document.createElement('div');
   el.className = 'lb';
   el.textContent = b.label;
-  el.style.left = (X[i] + w / 2) + 'px';
   labels.appendChild(el);
   nodes.push(el);
 });
@@ -315,13 +333,64 @@ for (const n of ['uRes', 'uSize', 'uFloor', 'uTime', 'uEnter', 'uCount', 'uActiv
 }
 U.uBars = gl.getUniformLocation(prog, 'uBars[0]');
 
-let VH = 780, FLOOR = 640, active = -1, t0 = performance.now();
+let VH = 780, FLOOR = 667, active = -1, t0 = performance.now();
 const bars = new Float32Array(16 * 4);
+const hud = document.querySelector('.hud');
+const bigEl = document.querySelector('.big');
+const kicker = document.querySelector('.kicker');
+const repoEl = document.querySelector('.repo');
+const ledeEl = document.querySelector('.lede');
+const metaEl = document.querySelector('.meta');
+
+// 字号不能跟着 390 硬编码，也不能整幅按比例放大（宽屏会变成巨型标题）。
+// 两档：手机一套透气的小字，桌面一套拉开层级的字。
+function setType() {
+  const wide = W >= 600;
+  const px = (m, d) => Math.round(wide ? d : m);
+  kicker.style.marginTop = px(44, 54) + 'px';
+  kicker.style.fontSize = px(9.5, 12) + 'px';
+  repoEl.style.fontSize = px(13, 17) + 'px';
+  bigEl.style.fontSize = wide ? Math.round(W * 0.195) + 'px' : '132px';
+  bigEl.style.marginTop = px(52, 32) + 'px';
+  ledeEl.style.fontSize = px(15, 24) + 'px';
+  ledeEl.style.marginTop = px(14, 18) + 'px';
+  metaEl.style.fontSize = px(11, 14) + 'px';
+  metaEl.style.marginTop = px(7, 11) + 'px';
+  const lbSize = px(9.5, 12.5) + 'px';
+  nodes.forEach((el) => el && (el.style.fontSize = lbSize));
+}
+
+function placeLabels() {
+  const wide = W >= 600;
+  const minW = wide ? W * 0.05 : 34;   // 太窄的段标了也只是互相压
+  const gap = wide ? 58 : 30;
+  let lastRight = -1e9;
+  nodes.forEach((el, i) => {
+    if (!el) return;
+    const cx = X[i] + widths[i] / 2;
+    const show = widths[i] >= minW && cx - lastRight > gap;
+    el.style.display = show ? '' : 'none';
+    if (!show) return;
+    el.style.left = cx + 'px';
+    el.style.top = Math.round(FLOOR + 18) + 'px';
+    lastRight = cx + el.textContent.length * (wide ? 7 : 5.6);
+  });
+}
 
 function layout() {
   const r = col.getBoundingClientRect();
   VH = r.height;
-  FLOOR = VH - 100;
+  W = Math.min(r.width, 1180);
+  M = Math.max(18, W * 0.028);
+  INNER = Math.min(W - M * 2, VH * 1.45);
+  FLOOR = VH * 0.86;
+
+  computeLayout();
+  setType();
+  placeLabels();
+  hud.style.left = hud.style.right = M + 'px';
+  tip.style.bottom = Math.round(VH * 0.028) + 'px';
+
   // 半分辨率：光本来就是糊的，1/2 拉伸肉眼无差，换来 4 倍步进预算
   const s = Math.min(440, r.width) / r.width;
   canvas.width = Math.max(1, Math.round(r.width * s * 0.62));
@@ -337,7 +406,9 @@ function frame(now) {
   layout_if_needed();
 
   const SQ = Math.sqrt(Math.max(1, D.bars[0]?.lines ?? 1));
-  const MAXH = Math.min(430, Math.max(200, (VH - 400) * 0.82));
+  // 宽屏给光更高的生长空间：竖屏时高度是唯一的类比轴，横屏时宽度已经承担编码，
+  // 高度可以放开，视觉上更像一片地层而不是一排柱子。
+  const MAXH = W >= 600 ? VH * 0.60 : VH * 0.42;
 
   for (let i = 0; i < 16; i++) {
     if (i < D.bars.length) {
@@ -353,7 +424,7 @@ function frame(now) {
   }
 
   gl.uniform2f(U.uRes, canvas.width, canvas.height);
-  gl.uniform2f(U.uSize, col.getBoundingClientRect().width, VH);
+  gl.uniform2f(U.uSize, W, VH);
   gl.uniform1f(U.uFloor, FLOOR);
   gl.uniform1f(U.uTime, t);
   gl.uniform1f(U.uEnter, enter * enter * (3 - 2 * enter));
