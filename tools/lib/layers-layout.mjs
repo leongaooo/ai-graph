@@ -192,17 +192,23 @@ function renderDesktop(art, outDir, semanticReport) {
       draw.layer('subject');
       emitRect({ x, y: cardY, w: cardW, h: CARD_H, fill: '#FFFFFF', stroke: palette.ink, strokeWidth: 0.9, radius: 3, dataRef: nodeId, status: scopeStatus(art, nodeId), role: 'node' });
 
-      // 代码量条：长度 ∝ 全图最大模块，一眼看出谁最重
+      // 代码量条：长度 ∝ 全图最大模块，一眼看出谁最重。
+      // 贴卡底最外沿，避免和统计文字同一行糊在一起（短条时尤其明显）。
       const ratio = (entity.lineCount ?? 0) / maxLines;
       const barW = Math.max(2, num((cardW - 20) * ratio));
-      draw.emit(`<rect x="${num(x + 10)}" y="${num(cardY + CARD_H - 9)}" width="${barW}" height="2.5" rx="1.25" fill="${palette.ink}" opacity="0.7"/>`);
+      draw.emit(`<rect x="${num(x + 10)}" y="${num(cardY + CARD_H - 6)}" width="${barW}" height="2.5" rx="1.25" fill="${palette.ink}" opacity="0.7"/>`);
+
+      // 没有摘要的模块（比如 docs、schema）不摆空行，名称与统计两行垂直居中，卡片才不像没画完
+      const hasSummary = Boolean(summary);
+      const nameY = num(cardY + (hasSummary ? 18 : CARD_H / 2 - 3));
+      const statsY = num(cardY + (hasSummary ? CARD_H - 15 : CARD_H / 2 + 11));
 
       draw.layer('type');
-      typeBlock(draw, String(entity.label ?? nodeId), { x: num(x + 10), y: num(cardY + 18), width: num(cardW - 20), size: 11.5, kind: 'mono', fill: palette.ink, maxChars: 16 });
-      if (summary) {
+      typeBlock(draw, String(entity.label ?? nodeId), { x: num(x + 10), y: nameY, width: num(cardW - 20), size: 11.5, kind: 'mono', fill: palette.ink, maxChars: 16 });
+      if (hasSummary) {
         typeBlock(draw, summary, { x: num(x + 10), y: num(cardY + 33), width: num(cardW - 20), size: 8, kind: 'sans', fill: palette.tone, maxChars: summaryRoom * 2 });
       }
-      typeBlock(draw, `${entity.fileCount ?? 0} 文件 · ${fmt(entity.lineCount ?? 0)} 行`, { x: num(x + 10), y: num(cardY + CARD_H - 16), width: num(cardW - 18), size: 8.5, kind: 'sans', fill: palette.mist, maxChars: 22 });
+      typeBlock(draw, `${entity.fileCount ?? 0} 文件 · ${fmt(entity.lineCount ?? 0)} 行`, { x: num(x + 10), y: statsY, width: num(cardW - 18), size: 8.5, kind: 'sans', fill: palette.mist, maxChars: 22 });
 
       position.set(nodeId, { x, y: cardY, w: cardW, h: CARD_H, cx: num(x + cardW / 2), cy: num(cardY + CARD_H / 2) });
       scope.add({ id: nodeId, kind: 'node', bbox: [x, cardY, num(x + cardW), num(cardY + CARD_H)], lineStyle: isUnknown ? 'dashed' : 'solid' });
@@ -259,7 +265,8 @@ function renderDesktop(art, outDir, semanticReport) {
   draw.layer('type');
   draw.emit(`<line x1="${MARGIN.left}" y1="${height - 44}" x2="${width - MARGIN.right}" y2="${height - 44}" stroke="${palette.mist}" stroke-width="0.6"/>`);
   if (claim) {
-    typeBlock(draw, claim.text, { x: MARGIN.left, y: height - 22, width: width - MARGIN.left - MARGIN.right - 210, size: 10.5, kind: 'sans', fill: palette.ink, maxChars: 80 });
+    // 结论条按可用宽度换行，不用固定字数——数字和 ASCII 宽度不一样，硬切会在末尾剩一两个孤字
+    typeBlock(draw, claim.text, { x: MARGIN.left, y: height - 22, width: width - MARGIN.left - MARGIN.right - 200, size: 10.5, kind: 'sans', fill: palette.ink, maxChars: 140 });
   }
   typeBlock(draw, `${nodes.length} 模块 · ${fmt(totalLines)} 行`, { x: width - MARGIN.right - 152, y: height - 22, width: 152, size: 8, kind: 'sans', fill: palette.mist, maxChars: 16 });
 
@@ -353,12 +360,14 @@ function renderMobile(art, outDir, semanticReport) {
       draw.layer('subject');
       draw.emit(`<rect x="24" y="${y}" width="342" height="${rowH}" rx="3" fill="#FFFFFF" stroke="${palette.mist}" stroke-width="0.6" data-ref="${esc(nodeId)}" data-status="${esc(scopeStatus(art, nodeId))}" data-role="node"/>`);
 
+      // 没有摘要的模块不占那行，名称与统计一起往中间收，别留一条空带
+      const hasSummary = Boolean(summary);
       draw.layer('type');
-      typeBlock(draw, String(entity.label ?? nodeId), { x: 34, y: y + 17, width: 220, size: 11, kind: 'mono', fill: palette.ink, maxChars: 24 });
-      if (summary) {
+      typeBlock(draw, String(entity.label ?? nodeId), { x: 34, y: y + (hasSummary ? 17 : 20), width: 220, size: 11, kind: 'mono', fill: palette.ink, maxChars: 24 });
+      if (hasSummary) {
         typeBlock(draw, summary, { x: 34, y: y + 30, width: 320, size: 7.8, kind: 'sans', fill: palette.tone, maxChars: 30 });
       }
-      typeBlock(draw, `${entity.fileCount ?? 0} 文件 · ${fmt(entity.lineCount ?? 0)} 行`, { x: 34, y: y + 41, width: 220, size: 8, kind: 'sans', fill: palette.mist, maxChars: 24 });
+      typeBlock(draw, `${entity.fileCount ?? 0} 文件 · ${fmt(entity.lineCount ?? 0)} 行`, { x: 34, y: y + (hasSummary ? 41 : 34), width: 220, size: 8, kind: 'sans', fill: palette.mist, maxChars: 24 });
       y += rowH + 5;
       scope.add({ id: nodeId, kind: 'node', bbox: [24, y - rowH - 5, 366, y - 5] });
     }
