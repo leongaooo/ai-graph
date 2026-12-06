@@ -284,7 +284,9 @@ function sprite(rgb){
     const fall=(0.55+0.45*Math.pow(v,0.8))*Math.pow(rise,1.5);
     for(let i=0;i<S;i++){
       const u=(i/(S-1))*2-1;
-      const a=Math.exp(-Math.pow(u*2.6,2))*fall;
+      // 单层高斯。试过叠三层（宽雾+中圈+窄芯）来制造"光芯"，但精灵被横向拉伸后
+      // 三层会在柱内分离成几条竖纹，比树脂更假，已回退。
+      const a=Math.exp(-Math.pow(u*3.05,2))*fall;
       const k=(j*S+i)*4;
       img.data[k]=rgb[0];img.data[k+1]=rgb[1];img.data[k+2]=rgb[2];
       img.data[k+3]=Math.round(Math.min(1,a)*255);
@@ -324,21 +326,15 @@ function seg(i,time){
   const halo=[1.5,main?0.10:0.035+0.03*Math.min(1,shares[i]*9)];
   g.globalAlpha=dim*br*halo[1]*boost*grow;
   g.drawImage(SP.deep,cx-ww*halo[0]/2,top,ww*halo[0],h);
-  // 细光束：条数 = 文件数（压缩后的），段内亮中间、暗两侧
-  // 束数随文件数增长，但压得很低：3 条以内为主，避免变条形码
-  const n=Math.max(1,Math.min(4,Math.round(Math.pow(d[2],0.34))));
-  for(let k=0;k<n;k++){
-    const u=n===1?0.5:(k/(n-1));                 // 0..1
-    const prof=0.55+0.45*Math.sin(Math.PI*(0.15+0.7*u));
-    const bx=cx+(u-0.5)*ww*0.62;
-    const bw=Math.max(ww*0.30,10)*(n===1?1:0.85);
-    const ph=Math.sin(time*0.7-i*0.7-k*1.9)*0.5+0.5;
-    const al=(main?0.34:0.15+0.10*Math.min(1,shares[i]*9))*prof*(0.80+0.20*ph)*dim*br*boost*grow;
-    g.globalAlpha=al;
-    g.drawImage(SP.core,bx-bw*1.4,top,bw*2.8,h);
-    g.globalAlpha=al*0.85;
-    g.drawImage(SP.mid,bx-bw*2.2,top,bw*4.4,h);
-  }
+  // 一根整体光柱。原先按文件数并排 1~4 束细光，手机上柱宽只有几十像素，
+  // 几束精灵叠在一起会在柱内显出竖条，看着像贴了条纹膜，故归一为单束。
+  const bw=Math.max(ww*0.46,12);
+  const ph=Math.sin(time*0.7-i*0.7)*0.5+0.5;
+  const al=(main?0.34:0.15+0.10*Math.min(1,shares[i]*9))*(0.84+0.16*ph)*dim*br*boost*grow;
+  g.globalAlpha=al;
+  g.drawImage(SP.core,cx-bw,top,bw*2,h);
+  g.globalAlpha=al*0.85;
+  g.drawImage(SP.mid,cx-bw*1.7,top,bw*3.4,h);
   // 内部上升的光：让它活着
   for(let k=0;k<2;k++){
     const p=((time*0.09+i*0.11+k*0.5)%1);
@@ -349,7 +345,7 @@ function seg(i,time){
   // 顶沿亮线
   const tg=g.createLinearGradient(cx-ww*0.5,top,cx+ww*0.5,top);
   tg.addColorStop(0,'rgba(225,255,248,0)');
-  tg.addColorStop(0.5,'rgba(232,255,251,'+((main?0.46:0.24)*dim*br*grow)+')');
+  tg.addColorStop(0.5,'rgba(232,255,251,'+((main?0.26:0.15)*dim*br*grow)+')');
   tg.addColorStop(1,'rgba(225,255,248,0)');
   g.globalAlpha=1;g.fillStyle=tg;
   g.fillRect(cx-ww*0.5,top-(main?1:0.7),ww,main?1.4:1.0);
