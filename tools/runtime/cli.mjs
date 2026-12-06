@@ -8,11 +8,31 @@ const usage = `用法：
   node tools/runtime/cli.mjs validate <spec.json>
   node tools/runtime/cli.mjs compile <spec.json> [outDir] [both|desktop|mobile]
   node tools/runtime/cli.mjs query <spec.json> <scene.json> <type> [ref|id|text]
+  node tools/runtime/cli.mjs stage <spec.json> <out.html>
 `;
 
 if (!command || command === '--help' || command === '-h') {
   console.error(usage);
   process.exit(command ? 0 : 2);
+}
+
+if (command === 'stage') {
+  const specPath = args[0];
+  const outPath = args[1];
+  if (!specPath || !outPath) {
+    console.error(usage);
+    process.exit(2);
+  }
+  const { readFileSync, writeFileSync, mkdirSync } = await import('node:fs');
+  const { dirname, resolve } = await import('node:path');
+  const { buildStageHtml, readStageData } = await import('../lib/stage.mjs');
+  const spec = JSON.parse(readFileSync(resolve(specPath), 'utf8'));
+  const data = readStageData(spec);
+  const target = resolve(outPath);
+  mkdirSync(dirname(target), { recursive: true });
+  writeFileSync(target, buildStageHtml(spec));
+  console.log(JSON.stringify({ ok: true, out: target, headline: data.headline, bars: data.bars.length }, null, 2));
+  process.exit(0);
 }
 
 if (command === 'validate') {
