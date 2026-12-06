@@ -329,6 +329,11 @@ function html(data, { width = 1180 } = {}) {
     color:rgba(178,252,240,.88);font-size:10.5px;font-family:ui-monospace,Menlo,monospace}
   .sheet small{color:rgba(146,196,200,.42);font-size:10px}
   .col.wide .sheet{left:auto;right:calc(4% + 6px);width:34%;bottom:8%}
+  /* 窄屏的卡片是贴着底边的，内容多就会盖住刚点的那一格；压紧一行行，让它矮下去 */
+  .col.narrow .sheet{bottom:12px;padding:10px 12px}
+  .col.narrow .sheet b{font-size:13.5px}
+  .col.narrow .sheet span{font-size:11px;line-height:1.5;margin-top:3px}
+  .col.narrow .sheet code{font-size:10px;padding:1px 6px;margin:1px 0 2px}
   .err{position:absolute;inset:0;display:none;place-items:center;text-align:center;color:#cfe}
   .err.on{display:grid}
 </style></head>
@@ -391,6 +396,7 @@ function layout() {
   W = Math.min(VW, ${width});
   wide = VW >= 760;
   col.classList.toggle('wide', wide);
+  col.classList.toggle('narrow', !wide);
 
   if (wide) {
     // 左边一列放层名，图从 13% 起、到 63% 止，右侧 34% 是文字栏。
