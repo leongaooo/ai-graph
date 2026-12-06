@@ -66,8 +66,11 @@ float density(vec2 p, float z){
     float cx = b.x + b.y * 0.5;
     float dx = p.x - cx;
 
-    // 亮芯跟柱宽走但封顶：整根宽柱全亮会糊成一堵墙，把层名和标题一起吃掉
-    float r     = clamp(b.y * 0.30, 12.0, R_CAP) * (1.0 + 0.08 * z);
+    // 亮芯跟柱宽走但封顶：整根宽柱全亮会糊成一堵墙，把层名和标题一起吃掉。
+    // 再挂一个跟层高联动的上限：层高只有一百多像素，柱宽若也到一百，
+    // 宽高比接近 1:1，柱子就成了一个圆团，看不出"从底往上长"。
+    float rCap  = min(R_CAP, max(13.0, h * 0.26));
+    float r     = clamp(b.y * 0.30, 12.0, rCap) * (1.0 + 0.08 * z);
     float halfW = max(b.y * 0.5, 1.6);
 
     // 层底收边要软：光是从层底渗上来的，不是被切成一个方块
@@ -482,7 +485,7 @@ function fragSource() {
     'const int NB = ' + bv.length + '; ' +
     'const float A_GAIN = ' + (wide ? '0.050' : '0.032') + '; ' +
     'const float R_CAP = ' + (wide ? '110.0' : '76.0') + '; ' +
-    'const float BODY_K = ' + (wide ? '0.055' : '0.040') + '; ' +
+    'const float BODY_K = ' + (wide ? '0.020' : '0.017') + '; ' +
     'const int NL = ' + lv.length + '; ' +
     'const vec4 BARS[' + bv.length + '] = vec4[' + bv.length + '](' + bv.join(',') + '); ' +
     'const vec4 LAYERS[' + lv.length + '] = vec4[' + lv.length + '](' + lv.join(',') + ');';
