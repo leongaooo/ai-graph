@@ -368,7 +368,7 @@ function layout() {
     // 左边一列放层名，图从 13% 起、到 63% 止，右侧 34% 是文字栏。
     // 图改成实体方块之后不能再让光雾"糊过去"，必须硬留出边界。
     PX0 = W * 0.125; PW = W * 0.47;
-    PY0 = VH * 0.26; PH = VH * 0.66;
+    PY0 = VH * 0.22; PH = VH * 0.72;
   } else {
     // 手机上文字吃掉上半，剖面留在下半——顶部那块是结论，不能省
     PX0 = W * 0.045; PW = W * 0.91;
@@ -540,9 +540,23 @@ function draw(now) {
     ctx.fillStyle = on ? 'rgba(11,40,37,0.94)' : 'rgba(6,22,21,0.94)';
     ctx.fill();
     ctx.shadowBlur = 0;
+    // 下沿压一道暗影、上沿提一道亮边：板与板叠起来才会有厚度，
+    // 否则五条一样平的框看上去就是五个输入框。
+    const sh = ctx.createLinearGradient(0, yb - 1, 0, yb + 9);
+    sh.addColorStop(0, 'rgba(0,0,0,0.55)');
+    sh.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = sh;
+    ctx.fillRect(X0 + 4, yb + 0.5, WW - 8, 9);
+
     ctx.lineWidth = 1;
     ctx.strokeStyle = on ? 'rgba(168,255,242,0.62)' : 'rgba(96,206,196,0.26)';
     rr(X0 + 0.5, cy + 0.5, WW - 1, hh - 1, 5);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(214,255,248,0.22)';
+    ctx.beginPath();
+    ctx.moveTo(X0 + 6, cy + 0.6);
+    ctx.lineTo(X0 + WW - 6, cy + 0.6);
     ctx.stroke();
 
     // 层内的模块格
@@ -559,10 +573,14 @@ function draw(now) {
 
         // 格内从下往上渐亮：像光从底部打上来，但不是一团雾
         const g = ctx.createLinearGradient(0, cy + pad + bh, 0, cy + pad);
-        const st = 0.28 + 0.46 * Math.min(1, b.share * 2.4);
-        g.addColorStop(0, 'rgba(28,124,108,' + (0.62 * st).toFixed(3) + ')');
-        g.addColorStop(0.5, 'rgba(20,92,84,' + (0.46 * st).toFixed(3) + ')');
-        g.addColorStop(1, 'rgba(9,44,42,' + (0.30 * st).toFixed(3) + ')');
+        // 对比要拉开，但亮度要先跟"这层有多厚"挂钩：只看层内占比的话，
+        // docs 那层只有一个模块、占比 100%，会把最薄的一层点成全场最亮，
+        // 视线全被吸到顶上去了。厚度用 0.9 次方压，薄层才沉得下去。
+        const lw = Math.pow(Math.max(0.02, L.lines / total), 0.9);
+        const st = (0.20 + 0.60 * Math.pow(Math.min(1, b.share * 1.9), 0.85)) * (0.34 + 1.10 * lw);
+        g.addColorStop(0, 'rgba(' + Math.round(22 + 34 * st) + ',' + Math.round(96 + 92 * st) + ',' + Math.round(86 + 66 * st) + ',' + (0.58 * st + 0.10).toFixed(3) + ')');
+        g.addColorStop(0.46, 'rgba(' + Math.round(16 + 16 * st) + ',' + Math.round(70 + 46 * st) + ',' + Math.round(64 + 34 * st) + ',' + (0.42 * st + 0.07).toFixed(3) + ')');
+        g.addColorStop(1, 'rgba(8,38,36,' + (0.24 * st + 0.05).toFixed(3) + ')');
         rr(ax, cy + pad, bw, bh, 2.5);
         ctx.fillStyle = g;
         ctx.fill();
@@ -616,7 +634,7 @@ function draw(now) {
   const sx = PX0 - PW * 0.2 + prog * (PW * 1.4);
   const sg = ctx.createLinearGradient(sx - PW * 0.16, 0, sx + PW * 0.16, 0);
   sg.addColorStop(0, 'rgba(120,255,232,0)');
-  sg.addColorStop(0.5, 'rgba(150,255,238,0.10)');
+  sg.addColorStop(0.5, 'rgba(150,255,238,0.16)');
   sg.addColorStop(1, 'rgba(120,255,232,0)');
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
