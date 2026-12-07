@@ -134,7 +134,9 @@ export function validateSpec(input = {}) {
       let text = typeof sourceTexts[index] === 'string' ? sourceTexts[index] : null;
       if (text === null) {
         try {
-          text = readFileSync(resolve(item.uri), 'utf8');
+          // 相对路径按 spec 所在目录解析：spec 里写 sources/repomap.json 才能在
+          // 任意机器、任意 cwd 下都读得到，而不是绑死构建机的工作目录。
+          text = readFileSync(resolve(loaded.baseDir ?? '.', item.uri), 'utf8');
         } catch (error) {
           return {
             ok: false,
